@@ -1,0 +1,29 @@
+{
+  "name": "star-chess",
+  "version": "1.0.0",
+  "scripts": {
+    "postinstall": "node scripts/engine.mjs",
+    "dev": "vite",
+    "server": "node server/index.js",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "standalone": "vite build && node scripts/standalone.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@phosphor-icons/core": "^2.1.1",
+    "chess.js": "^1.4.0",
+    "stockfish": "^19.0.2",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  }
+}

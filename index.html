@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#2b160b" />
+  <title>Star Chess</title>
+  <link rel="icon" type="image/png" href="/src/icons/icon.png" />
+</head>
+<body>
+  <header class="top">
+    <img class="logo" id="logo" alt="" src="/src/icons/logo.png" />
+    <h1>Star Chess</h1>
+    <div id="pot" class="potbar" role="status" hidden></div>
+    <span id="conn" class="conn" role="status"></span>
+    <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+    <button id="wallet" class="chip" title="Play stars. School project, no real value."></button>
+    <button id="btn-play-top" class="primary small">Play</button>
+  </header>
+  <main class="layout">
+    <div class="ribbon" id="ribbon" aria-label="Recent moves"></div>
+    <div class="strip" id="strip-top"></div>
+    <div class="board-wrap">
+      <div id="board" class="board" aria-label="Chess board"></div>
+      <div id="overlay" class="overlay" hidden></div>
+    </div>
+    <div class="strip" id="strip-bottom"></div>
+    <section class="plaque" id="market" aria-label="Win chance">
+      <i class="screw a"></i><i class="screw b"></i><i class="screw c"></i><i class="screw d"></i>
+      <div class="odds">
+        <div class="mine">
+          <span class="label" id="label-me">Your win chance</span>
+          <div><strong id="pct-me">50%</strong><span id="trend" class="trend"></span></div>
+        </div>
+        <div class="theirs">
+          <span id="name-them">Black</span>
+          <strong id="pct-them">50%</strong>
+          <span class="after" id="after"></span>
+        </div>
+      </div>
+      <div class="rail" aria-hidden="true">
+        <div class="groove"><i id="fill"></i><u id="ghost"></u></div>
+        <em id="glint"></em>
+      </div>
+      <div class="record" id="record"></div>
+    </section>
+    <nav class="controls" id="controls" aria-label="Game controls"></nav>
+    <div class="panel actions" id="side-actions"></div>
+    <div class="panel side-moves" id="side-moves"></div>
+  </main>
+  <section class="page" id="page" hidden></section>
+  <div id="notice" class="notice" role="status" hidden></div>
+  <dialog id="sheet" class="sheet"></dialog>
+  <dialog id="modal" class="modal"></dialog>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
