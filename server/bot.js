@@ -1,12 +1,12 @@
 // The Telegram bot. It sets itself up from the token alone: Play button, commands, description.
-// It takes no payments of any kind.
+// It takes no payments, apart from the owner's temporary one-Star test in paytest.js.
 import { terms } from '../shared/terms.js';
 import { describe } from './promos.js';
 import { caption, receiptPng, checkCaption, checkPng, giftPng } from './receipt.js';
 
 const DESCRIPTION = 'Play chess with play stars. They are not real money.';
 
-export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, onMute = () => {}, cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
+export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, onMute = () => {}, payTest = null, /* paytest */ cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
   const base = `https://api.telegram.org/bot${botToken}/`;
   const stopper = new AbortController();
   const hasGame = publicUrl.startsWith('https://');
@@ -57,7 +57,11 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     if (answer) return reply(message.chat.id, answer);
   }
 
-  async function handle({ message: m, callback_query: pressed }) {
+  const testing = payTest?.({ call, reply }); // paytest
+
+  async function handle(update) {
+    if (await testing?.update(update)) return; // paytest
+    const { message: m, callback_query: pressed } = update;
     if (pressed) return press(pressed);
     if (m?.chat?.type !== 'private') return;
     onSeen(m.from);
@@ -153,7 +157,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
           await setUp();
           ready = true;
         }
-        const updates = await call('getUpdates', { offset, timeout: wait, allowed_updates: ['message', 'callback_query'] }, 40_000);
+        const updates = await call('getUpdates', { offset, timeout: wait, allowed_updates: ['message', 'callback_query', 'pre_checkout_query' /* paytest */] }, 40_000);
         Object.assign(status, { state: 'connected', detail: null });
         wait = 30;
         for (const u of updates) {

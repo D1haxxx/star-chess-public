@@ -20,6 +20,7 @@ import { Tournaments } from './tour.js';
 import { readyPosts } from './posts.js';
 import { Auto } from './auto.js';
 import { EloTest } from './elotest.js';
+import { payTest } from './paytest.js'; // paytest
 import { Gifts, ownerMessages, banner, giftText, validCheck, sendReport, NOBODY } from './gifts.js';
 import { giftPng } from './receipt.js';
 import { Promos, promoCommand, cleanCode } from './promos.js';
@@ -309,6 +310,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
         botToken, publicUrl, cut, minCut, cashFee, step: Number(starStep), mayPlay,
         onSeen: claimOwner,
         onMute: (tgId, on) => drops.mute(tgId, on),
+        payTest: (io) => payTest({ ...io, store, isOwner }), // paytest
         onButton: async (tgId, data) => (isOwner(tgId) ? messages.press(data) : undefined),
         onReferral: (tgId, code) => referrals.arrived(tgId, referrals.owner(code)),
         onFriend: (tgId, code) => {

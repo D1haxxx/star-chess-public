@@ -148,11 +148,11 @@ export class Tournaments {
 
   // What the tournament screen shows: the one coming or running, else the last one. No account ids.
   view(playerId, crown = () => false) {
-    const done = () => this.db.prepare("SELECT * FROM tours WHERE state='done' ORDER BY ends DESC LIMIT 1").get();
     let t = this.current();
     if (!t) {
-      const last = done();
-      t = last && { ...last, prizes: JSON.parse(last.prizes) };
+      // Only one is open at a time, so the newest row is the latest one. A cancelled one has no results to show.
+      const last = this.db.prepare('SELECT * FROM tours ORDER BY rowid DESC LIMIT 1').get();
+      t = last?.state === 'done' ? { ...last, prizes: JSON.parse(last.prizes) } : null;
     }
     if (!t) return { tour: null, joined: false, paused: false, players: 0, rows: [], you: null };
     const now = this.now();

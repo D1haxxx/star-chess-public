@@ -29,7 +29,7 @@ You should see `docker-compose.yaml` on the first page of the repository, not in
 In Telegram, open **@BotFather**, send `/newbot` and follow the questions. Keep the token to yourself.
 
 ## 3. Add it in Coolify
-1. Open a project (make a new one so your other apps stay as they are) and press **+ New** > **Public Repository**.
+1. Open a project (a new one keeps Star Chess separate) and press **+ New** > **Public Repository**.
 2. Paste the repository address and press **Check Repository**.
 3. Set **Build strategy** (older versions say **Build Pack**) to **Docker Compose**, then continue.
 4. Under **Environment Variables**, fill in `BOT_TOKEN`. Leave `OWNER_ID` empty for now.
