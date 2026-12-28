@@ -21,6 +21,7 @@ import { readyPosts } from './posts.js';
 import { Auto } from './auto.js';
 import { EloTest } from './elotest.js';
 import { payTest } from './paytest.js'; // paytest
+import { tonTest } from './tontest.js'; // tontest
 import { Gifts, ownerMessages, banner, giftText, validCheck, sendReport, NOBODY } from './gifts.js';
 import { giftPng } from './receipt.js';
 import { Promos, promoCommand, cleanCode } from './promos.js';
@@ -311,6 +312,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
         onSeen: claimOwner,
         onMute: (tgId, on) => drops.mute(tgId, on),
         payTest: (io) => payTest({ ...io, store, isOwner }), // paytest
+        tonTest: (io) => tonTest({ ...io, store, isOwner }), // tontest
         onButton: async (tgId, data) => (isOwner(tgId) ? messages.press(data) : undefined),
         onReferral: (tgId, code) => referrals.arrived(tgId, referrals.owner(code)),
         onFriend: (tgId, code) => {

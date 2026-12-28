@@ -1,12 +1,12 @@
 // The Telegram bot. It sets itself up from the token alone: Play button, commands, description.
-// It takes no payments, apart from the owner's temporary one-Star test in paytest.js.
+// It takes no payments, apart from the owner's temporary tests in paytest.js and tontest.js.
 import { terms } from '../shared/terms.js';
 import { describe } from './promos.js';
 import { caption, receiptPng, checkCaption, checkPng, giftPng } from './receipt.js';
 
 const DESCRIPTION = 'Play chess with play stars. They are not real money.';
 
-export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, onMute = () => {}, payTest = null, /* paytest */ cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
+export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, onMute = () => {}, payTest = null, /* paytest */ tonTest = null, /* tontest */ cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
   const base = `https://api.telegram.org/bot${botToken}/`;
   const stopper = new AbortController();
   const hasGame = publicUrl.startsWith('https://');
@@ -57,10 +57,12 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     if (answer) return reply(message.chat.id, answer);
   }
 
+  const tonTesting = tonTest?.({ call, reply }); // tontest
   const testing = payTest?.({ call, reply }); // paytest
 
   async function handle(update) {
     if (await testing?.update(update)) return; // paytest
+    if (await tonTesting?.update(update)) return; // tontest
     const { message: m, callback_query: pressed } = update;
     if (pressed) return press(pressed);
     if (m?.chat?.type !== 'private') return;
