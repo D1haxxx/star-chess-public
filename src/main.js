@@ -37,7 +37,7 @@ import { terms, PLAY_MONEY } from '../shared/terms.js';
 import { PLACEMENT_GAMES, RANKS, standing, isPlacing, gamesPlayed, rankName } from '../shared/rank.js';
 import { initSocial, onSocial, myInvite, createFriend, friendPage, topPage, invitePage, socialCards, openPage, refreshDoors, askRematch, crownMark, ownerSocialCards, wireOwnerSocial, ownerAutoCard, wireOwnerAuto, lookAtLink } from './social.js';
 import { initTour, onTour, tourCard, tourPage, tourKey, askTour, ownerTourCard, wireOwnerTour, toursOn } from './tour.js';
-import { initOwnerTest, onOwnerTest, askOwnerTest, ownerTestCard, wireOwnerTest } from './ownertest.js'; // ownertest
+import { initOwnerTest, onOwnerTest, askOwnerTest, ownerTopUp, ownerCashOut, demoHidden, wireOwnerTest } from './ownertest.js'; // ownertest
 import { initElo, onElo, eloPage, offerElo } from './elotest.js';
 import { initTelegram, initData, backButton, haptic, shareToChat } from './telegram.js';
 
@@ -1646,7 +1646,7 @@ function showTab(name, onBoard = false) {
 }
 
 function renderPage() {
-  if (tab === 'stars' && document.activeElement?.matches('[data-amount]')) return;
+  if (tab === 'stars' && document.activeElement?.matches('[data-amount], [data-xfield]')) return;
   $('#page').dataset.page = tab;
   if (tab === 'new') createPage($('#page'));
   if (tab === 'history') historyPage($('#page'));
@@ -1755,17 +1755,18 @@ function starsPage(el) {
   el.innerHTML = `<h2>Stars</h2>
     <p class="school">${PLAY_MONEY}</p>
     <div class="card hero">${scene('treasure')}<strong>${big(me ? online$() : wallet('w'))}</strong></div>
-    ${ownerTestCard(isOwner)}
     <div class="card">${rows.map(([k, v]) => `<div class="line"><span>${k}</span><b>${ICON(starIcon)} ${big(v)}</b></div>`).join('')}<div class="line"><span>In the pot now</span><b>${ICON(starIcon)} ${pot}</b></div></div>
     ${promoCard()}
-    <h3>Top up (demo, free)</h3>
-    <div class="packs">${PACKS.map(([amount, name, art]) => `<button data-pack="${amount}"><img class="art" alt="" src="${art}">
-      <strong>${amount.toLocaleString('en-US')}</strong><em>Free</em></button>`).join('')}</div>
-    <h3>Cash out (demo)</h3>
-    <div class="card cash">
+    ${isOwner ? '<div class="xt-box">' : ''}${ownerTopUp(isOwner)}
+    <h3 ${demoHidden(isOwner)}>Top up (demo, free)</h3>
+    <div class="packs" ${demoHidden(isOwner, 'top')}>${PACKS.map(([amount, name, art]) => `<button data-pack="${amount}"><img class="art" alt="" src="${art}">
+      <strong>${amount.toLocaleString('en-US')}</strong><em>Free</em></button>`).join('')}</div>${isOwner ? '</div><div class="xt-box">' : ''}
+    ${ownerCashOut(isOwner)}
+    <h3 ${demoHidden(isOwner)}>Cash out (demo)</h3>
+    <div class="card cash" ${demoHidden(isOwner, 'out')}>
       <label class="field"><span>Whole play stars, up to ${most.toLocaleString('en-US')}</span><input type="text" inputmode="numeric" maxlength="9" data-amount value="${esc(typed)}" ${blocked ? 'disabled' : ''}></label>
       <button class="primary" data-cashout ${blocked || !most ? 'disabled' : ''}>Cash out</button>
-      <span class="muted">${blocked ? 'Finish your game first.' : `Fee ${feeOf()}% · demo, nothing is paid out`}</span></div>
+      <span class="muted">${blocked ? 'Finish your game first.' : `Fee ${feeOf()}% · demo, nothing is paid out`}</span></div>${isOwner ? '</div>' : ''}
     <div class="card"><div class="line"><span>Demo wallet</span><b>${ICON(starIcon)} ${total.toLocaleString('en-US')}</b></div>${history.length
       ? history.map((h) => `<div class="line entry"><span><b>${esc(h.ref)}</b><span class="muted">${new Date(h.at).toLocaleDateString()} · fee ${(h.fee ?? 0).toLocaleString('en-US')}</span></span><b>${(h.net ?? h.amount).toLocaleString('en-US')}</b></div>`).join('')
       : ''}</div>`;
@@ -2068,7 +2069,7 @@ initElo({
   accepted: () => load('rules2', false),
   busy: () => table,
 });
-initOwnerTest({ net, openDialog, notify, esc, rerender: () => tab === 'stars' && renderPage() }); // ownertest
+initOwnerTest({ net, notify, esc, rerender: () => tab === 'stars' && renderPage() }); // ownertest
 initTour({
   net, esc, face, ICON, starIcon, big, notify, showTab,
   tab: () => tab,

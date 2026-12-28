@@ -1,9 +1,12 @@
 /* TEMPORARY: goes away with src/ownertest.js. */
-.xt-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.xt-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; }
-.xt-body p { margin: 0; }
-.xt-note { padding: 9px 12px; border-radius: 14px; background: #101116; border: 1px solid #f4bd4f59; font-size: 13px; overflow-wrap: anywhere; }
-.line button.xt-small { min-height: 36px; padding: 0 14px; }
-.xt-two button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+.page[data-page="stars"] [hidden] { display: none !important; }
+.xt-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.xt-row button { padding: 0 4px; font-size: 13.5px; white-space: nowrap; }
+.xt-row button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+.xt p { margin: 0; }
 .xt .line b { text-align: right; }
+.xt-note { padding: 9px 12px; border-radius: 14px; background: #101116; border: 1px solid #f4bd4f59; font-size: 13px; overflow-wrap: anywhere; }
 .xt-test { color: #ffd47a; font-size: 12.5px; text-align: center; border: 1px dashed #ffd47a66; border-radius: 14px; padding: 7px 10px; }
+.line button.xt-small { min-height: 36px; padding: 0 14px; }
+.page[data-page="stars"].xt-still > * { animation: none !important; }
+.xt-box { display: flex; flex-direction: column; gap: 12px; min-width: 0; break-inside: avoid; }
