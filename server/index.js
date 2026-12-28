@@ -18,6 +18,7 @@ import { Top } from './top.js';
 import { Referrals } from './referrals.js';
 import { Tournaments } from './tour.js';
 import { readyPosts } from './posts.js';
+import { Auto } from './auto.js';
 import { EloTest } from './elotest.js';
 import { Gifts, ownerMessages, banner, giftText, validCheck, sendReport, NOBODY } from './gifts.js';
 import { giftPng } from './receipt.js';
@@ -43,7 +44,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   ownerName = process.env.OWNER_USERNAME || 'D1haxxx',
   newPerHour = process.env.NEW_ACCOUNTS_PER_HOUR || 20, trustProxy = process.env.TRUST_PROXY === '1', cutPercent = process.env.CUT_PERCENT || 5, minimumCut = process.env.MIN_CUT || 5, starStep = process.env.STAR_STEP || 0.25, cashFeePercent = process.env.CASH_FEE_PERCENT || 5,
   publicUrl = process.env.PUBLIC_URL, privateGame = process.env.PRIVATE, allowedIds = process.env.ALLOWED_IDS,
-  welcomePlayers = process.env.WELCOME_PLAYERS, welcomeStars = process.env.WELCOME_STARS, telegramFetch, eloTest = process.env.ELO_TEST !== 'off', tournaments = process.env.TOURNAMENTS === 'on' } = {}) {
+  welcomePlayers = process.env.WELCOME_PLAYERS, welcomeStars = process.env.WELCOME_STARS, telegramFetch, eloTest = process.env.ELO_TEST !== 'off', tournaments = process.env.TOURNAMENTS !== 'off' } = {}) {
   // Pasted values often carry spaces, a line break or quotes.
   const unquote = (v) => String(v ?? '').trim().replace(/^["']|["']$/g, '').trim();
   botToken = unquote(botToken);
@@ -188,7 +189,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     const name = bot?.status().username;
     return { players: reach().length, list: drops.list().map((g) => ({ ...g, open: drops.open(g), link: name ? `https://t.me/${name}?start=gift_${g.code}` : null })) };
   };
-  const ownerData = () => ({ type: 'owner', stats: store.ownerStats(), welcome: welcomeState(), gifts: giftState(), promos: promos.list().map((p) => ({ ...p, link: promoLink(p.code) })), daily: daily.settings(), top: top.settings(), referral: referrals.settings(), tour: tournaments ? tours.current() : null, activity: store.activity(), summary: store.summary((now ?? Date.now)()) });
+  const ownerData = () => ({ type: 'owner', stats: store.ownerStats(), welcome: welcomeState(), gifts: giftState(), promos: promos.list().map((p) => ({ ...p, link: promoLink(p.code) })), daily: daily.settings(), top: top.settings(), referral: referrals.settings(), tour: tournaments ? tours.current() : null, auto: auto.settings(), activity: store.activity(), summary: store.summary((now ?? Date.now)()) });
   const shareCheck = async (check) => {
     const file = await bot?.gift(ownerNow(), check, giftText(check));
     if (file) drops.setFile(check.id, file);
@@ -212,10 +213,11 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     const start = query?.startsWith('promo=') ? `?start=promo_${query.slice(6)}` : '';
     return bot?.broadcast([ownerNow()], { picture: banner(kind), text: `${text}\n\nhttps://t.me/${bot.status().username}${start}`, button: 'Play', query: null });
   };
-  // Switched off until its screens have been seen: nothing about tournaments shows or runs.
+  // TOURNAMENTS=off switches them off: nothing about them shows or runs.
   const posts = () => readyPosts({ gifts: drops, promos, daily, top, referrals, tours: tournaments ? tours : null, store, now: clock() });
   const preview = (post, note, buttons) => bot?.preview(ownerNow(), post.kind === 'gift' ? { bytes: giftPng(drops.byCode(post.query.slice(5))), type: 'image/png', name: 'gift-check.png' } : banner(post.kind), `${post.text}\n\n—\n${note}`, buttons);
-  const messages = ownerMessages({ gifts: drops, share: shareCheck, send: sendOut, copy: copyToOwner, count: () => reach().length, posts, preview });
+  const messages = ownerMessages({ gifts: drops, share: shareCheck, send: sendOut, copy: copyToOwner, count: () => reach().length, posts, preview,
+    auto: { press: (...a) => auto.press(...a) } });
   const daily = new Daily(store);
   const clock = now ?? Date.now;
   const top = new Top(store, clock());
@@ -240,12 +242,30 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
       }
     },
   });
+  const auto = new Auto(store, {
+    now: clock,
+    players: everyone,
+    muted: (tgId) => drops.muted(tgId),
+    taken: (tgId) => {
+      const id = store.idByTelegram(tgId);
+      return !!id && daily.state(id, clock())?.ready === false;
+    },
+    daily, top, tours: tournaments ? tours : null, posts: () => posts(),
+    deliver: (ids, post) => bot.broadcast(ids, { picture: banner(post.kind), text: `${post.text}\n\nSend /stop to stop these messages.`, button: post.button, query: post.query }),
+    report: (text) => (ownerNow() ? bot.say(ownerNow(), text) : null),
+  });
+  let sending = false; // one automatic round at a time
+  const autoRound = () => {
+    if (!bot || sending) return;
+    sending = true;
+    auto.tick().catch((e) => console.error(e.message)).finally(() => { sending = false; });
+  };
   const referralState = (playerId) => {
     const { code, ...view } = referrals.view(playerId);
     const name = bot?.status().username;
     const link = name ? `https://t.me/${name}?start=ref_${code}` : null;
     const gift = view.on ? ` We each get ${view.stars} play stars after your first game.` : '';
-    const text = `Play chess with me at Star Chess.${gift} School project, play money.`;
+    const text = `Play chess with me at Star Chess.${gift}`;
     return { ...view, link, share: link && `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}` };
   };
   const friendLink = (code) => {
@@ -256,7 +276,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   const inviteState = (invite) => {
     if (!invite) return null;
     const link = friendLink(invite.code);
-    const text = `Play me at Star Chess: ${invite.stars} play stars a move. School project, play money.`;
+    const text = `Play me at Star Chess: ${invite.stars} play stars a move.`;
     return { code: invite.code, tc: invite.tc, stars: invite.stars, expires: invite.expires, link,
       share: link && `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`, waiting: !!invite.guest };
   };
@@ -297,10 +317,10 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           if (!invite) return { text: 'That game link is no longer open.' };
           if (store.idByTelegram(tgId) === host) return { text: 'This is your own game link. Send it to a friend.' };
           const p = store.player(host);
-          return { open: true, text: `${p.name} (Elo ${p.rating}) invites you: ${TIME_CONTROLS[invite.tc].label}, ${invite.stars} play star${invite.stars === 1 ? '' : 's'} a move. Play money only.` };
+          return { open: true, text: `${p.name} (Elo ${p.rating}) invites you: ${TIME_CONTROLS[invite.tc].label}, ${invite.stars} play star${invite.stars === 1 ? '' : 's'} a move.` };
         },
         onWelcome: welcomeCommand,
-        onMessageCommand: (tgId, command, text) => (!isOwner(tgId) ? null : command === '/daily' ? daily.command(text) : command === '/prizes' ? top.command(text) : command === '/referral' ? referrals.command(text) : command === '/tournament' ? (tournaments ? tours.command(text) : 'Tournaments are not switched on yet.') : messages(command, text)),
+        onMessageCommand: (tgId, command, text) => (!isOwner(tgId) ? null : command === '/daily' ? daily.command(text) : command === '/prizes' ? top.command(text) : command === '/referral' ? referrals.command(text) : command === '/auto' ? auto.command(text) : command === '/tournament' ? (tournaments ? tours.command(text) : 'Tournaments are switched off.') : messages(command, text)),
         onChat: (tgId) => drops.remember(tgId),
         onGift: (tgId, code) => {
           const check = drops.byCode(code);
@@ -308,7 +328,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           if (isOwner(tgId)) return { text: 'This is your own check. Forward it to your players.' };
           if (drops.taken(check.id, tgId)) return { text: 'You already have this check.' };
           if (!drops.open(check)) return { text: 'This check is over.' };
-          return { open: true, stars: check.stars, text: `A gift check for ${check.stars} play stars. Play money only.` };
+          return { open: true, stars: check.stars, text: `A gift check for ${check.stars} play stars.` };
         },
         onPromo: (tgId, args) => (isOwner(tgId) ? promoCommand(promos, args, promoLink) : null),
         // A promo link: t.me/<bot>?start=promo_CODE. The code is kept for their next top up.
@@ -554,6 +574,12 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
             tours.cancel();
             return send(playerId, ownerData());
           // The ready messages, on the owner's page.
+          case 'auto_set': {
+            if (!isOwner(tgId)) return;
+            const problem = auto.set({ zone: m.zone, dailyHour: m.dailyHour, daily: m.daily, wins: m.wins, tour: m.tour });
+            if (problem) send(playerId, { type: 'promo_error', error: problem });
+            return send(playerId, ownerData());
+          }
           case 'post_list':
             if (isOwner(tgId)) send(playerId, { type: 'posts', players: reach().length, items: posts().map(({ kind, title, text, button }) => ({ kind, title, text, button })) });
             return;
@@ -607,6 +633,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
       console.error(e.message);
     }
   }, 200);
+  const sender = setInterval(autoRound, 30_000);
   const weekly = setInterval(() => {
     try {
       if (top.payDue(clock())) for (const id of sockets.keys()) arena.pushProfile(id);
@@ -629,6 +656,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
       elotest.close();
       clearInterval(tick);
       clearInterval(weekly);
+      clearInterval(sender);
       clearInterval(beat);
       arena.heartbeat();
       for (const ws of wss.clients) ws.terminate();

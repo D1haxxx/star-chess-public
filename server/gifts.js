@@ -22,13 +22,12 @@ export function banner(kind) {
     ${star(1050, 250, 1.7, 14)}${star(1150, 520, 0.8, -18)}${star(900, 570, 0.6, 9)}
     <text x="90" y="130" font-size="44" fill="#ffd75a" letter-spacing="6">STAR CHESS</text>
     <text x="86" y="400" font-size="132" fill="#ffe9c4">NEWS</text>
-    <text x="90" y="640" font-size="38" fill="#e8c79a">School project. Play money only.</text>
   </svg>`;
   return { bytes: new Resvg(svg, { font: { fontFiles: [font], loadSystemFonts: false, defaultFontFamily: 'Nunito' } }).render().asPng(), type: 'image/png', name: `${kind}.png` };
 }
 
 const until = (at) => `${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}, ${new Date(at).toISOString().slice(11, 16)} UTC`;
-export const giftText = (g) => `🎁 Check for ${g.stars} ⭐ for ${g.people} players\n\nTotal ${(g.stars * g.people).toLocaleString('en-US')} ⭐\nActive until ${until(g.ends)}\n\nPlay stars only. They are not money.`;
+export const giftText = (g) => `🎁 Check for ${g.stars} ⭐ for ${g.people} players\n\nTotal ${(g.stars * g.people).toLocaleString('en-US')} ⭐\nActive until ${until(g.ends)}`;
 
 export class Gifts {
   constructor(store, now) {
@@ -138,7 +137,7 @@ export class Gifts {
 export const validCheck = ({ stars, people, hours }) =>
   [[stars, 1000], [people, 100_000], [hours, 720]].every(([n, max]) => Number.isInteger(n) && n >= 1 && n <= max);
 
-export const INVITE = 'Go play! ♟\n\nOpen games are waiting. Pick your time and your stars a move.\n\nPlay stars only. They are not money.';
+export const INVITE = 'Go play! ♟\n\nOpen games are waiting. Pick your time and your stars a move.';
 
 // What the owner is told once a message has gone out: how many got it, and why the others did not.
 export const NOBODY = 'Nobody got it: there are no players to send to yet. A player has to press Start in the bot first. Your own account is not counted.';
@@ -155,7 +154,7 @@ export function sendReport({ sent, total, never = 0, blocked = 0, other = 0, err
 // The owner's /gift, /announce and /invite commands. Under each preview are two buttons, "Send to all
 // players" and "Only give me the link"; typing the command again with "send" (or "/gift link") does
 // the same. Nothing goes to players until one of those.
-export function ownerMessages({ gifts, send, share, copy = async () => {}, count = () => gifts.audience().length, posts = () => [], preview = async () => {} }) {
+export function ownerMessages({ gifts, send, share, copy = async () => {}, count = () => gifts.audience().length, posts = () => [], preview = async () => {}, auto = null }) {
   let draft = null;
   const whole = (v, max) => (/^\d+$/.test(v ?? '') && Number(v) >= 1 && Number(v) <= max ? Number(v) : null);
   const status = () => gifts.list().map((g) => `${g.stars} ⭐ for ${g.people}: ${g.claimed} taken, ${gifts.open(g) ? `open until ${until(g.ends)}` : 'closed'}`).join('\n') || 'No gift checks yet.';
@@ -209,7 +208,7 @@ export function ownerMessages({ gifts, send, share, copy = async () => {}, count
     const args = text.split(/\s+/).filter(Boolean);
     if (name === '/send') {
       const ready = posts();
-      return { text: `Pick a message. You see it first; nothing is sent until you say so.\nFor your own words: /announce. For a new gift check: /gift.`, buttons: ready.map((p) => [p.title, `pick:${p.kind}`]) };
+      return { text: `Pick a message. You see it first; nothing is sent until you say so.\nFor your own words: /announce. For a new gift check: /gift.`, buttons: [...ready.map((p) => [p.title, `pick:${p.kind}`]), ...(auto ? [['Automatic sending', 'auto:menu']] : [])] };
     }
     if (name === '/gift') {
       if (args[0] === 'off') return gifts.stop() ? 'Stopped. Nobody else can take it.' : 'No gift check is open.';
@@ -252,6 +251,7 @@ export function ownerMessages({ gifts, send, share, copy = async () => {}, count
   command.press = async (data) => {
     const [what, id] = data.split(':');
     if (what === 'pick') return pick(id);
+    if (what === 'auto' && auto) return auto.press(id, data.split(':')[2]);
     if (what === 'post') {
       const gift = gifts.byId(Number(id));
       if (!gift || !gifts.open(gift)) return 'That check is closed.';

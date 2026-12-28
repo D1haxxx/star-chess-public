@@ -35,7 +35,8 @@ import { countTo, floatDelta, burst, confetti, starRain } from './fx.js';
 import { fromScore, fromResult, fromMaterial } from '../shared/odds.js';
 import { terms, PLAY_MONEY } from '../shared/terms.js';
 import { PLACEMENT_GAMES, RANKS, standing, isPlacing, gamesPlayed, rankName } from '../shared/rank.js';
-import { initSocial, onSocial, myInvite, createFriend, friendPage, topPage, invitePage, socialCards, openPage, refreshDoors, askRematch, crownMark, ownerSocialCards, wireOwnerSocial, lookAtLink } from './social.js';
+import { initSocial, onSocial, myInvite, createFriend, friendPage, topPage, invitePage, socialCards, openPage, refreshDoors, askRematch, crownMark, ownerSocialCards, wireOwnerSocial, ownerAutoCard, wireOwnerAuto, lookAtLink } from './social.js';
+import { initTour, onTour, tourCard, tourPage, tourKey, askTour, ownerTourCard, wireOwnerTour, toursOn } from './tour.js';
 import { initElo, onElo, eloPage, offerElo } from './elotest.js';
 import { initTelegram, initData, backButton, haptic, shareToChat } from './telegram.js';
 
@@ -442,12 +443,12 @@ const claimCheck = () => {
 };
 const checkCard = () =>
   check && !check.claimedAt
-    ? `<div class="card why check-card"><img alt="" src="${giftArt}"><strong>Welcome check</strong><span>${big(check.amount)} play stars. Play money, not real money.</span><button class="primary" data-claim>Add ${big(check.amount)} stars</button></div>`
+    ? `<div class="card why check-card"><img alt="" src="${giftArt}"><strong>Welcome check</strong><span>${big(check.amount)} play stars.</span><button class="primary" data-claim>Add ${big(check.amount)} stars</button></div>`
     : '';
 
 const giftCard = () =>
   gift
-    ? `<div class="card why check-card"><img alt="" src="${giftArt}"><strong>Gift check</strong><span>${big(gift.stars)} play stars. Play money, not real money.</span><button class="primary" data-gift>Add ${big(gift.stars)} stars</button></div>`
+    ? `<div class="card why check-card"><img alt="" src="${giftArt}"><strong>Gift check</strong><span>${big(gift.stars)} play stars.</span><button class="primary" data-gift>Add ${big(gift.stars)} stars</button></div>`
     : '';
 
 const describe = (p) =>
@@ -594,6 +595,7 @@ const whyCard = (link = true) =>
 let ownerSocial = null;
 function onMessage(msg) {
   if (onElo(msg)) return;
+  if (onTour(msg)) return;
   if (onSocial(msg)) return;
   if (msg.type === 'welcome' || msg.type === 'profile') queueMicrotask(renderPage);
   if (msg.type === 'welcome') {
@@ -654,7 +656,7 @@ function onMessage(msg) {
     ownerGifts = msg.gifts ?? null;
     ownerActivity = msg.activity ?? null;
     ownerSummary = msg.summary ?? null;
-    ownerSocial = { top: msg.top, referral: msg.referral };
+    ownerSocial = { top: msg.top, referral: msg.referral, tour: msg.tour, auto: msg.auto };
     if (msg.madeCheck) queueMicrotask(() => notify(giftForm.sent ? 'The bot will message you who got it.' : 'Check made.', [['Send to a chat', () => net.send({ type: 'gift_share', id: msg.madeCheck })]]));
     if (msg.made) queueMicrotask(() => notify(`Code ${msg.made} created. Copy its link below.`));
     queueMicrotask(renderPage);
@@ -917,7 +919,7 @@ const createArtIcon = PIECES.wN;
 const howCard = () => `<div class="how-card">
     <div><img alt="" src="${createArtIcon}"><span><b>Create or join</b><small>Pick the stars and the time</small></span></div>
     <div><img alt="" src="${starIcon}"><span><b>Every move adds stars</b><small>They pile up in one pot</small></span></div>
-    <div><img alt="" src="${trophyArt}"><span><b>Win the pot</b><small>Play money only</small></span></div>
+    <div><img alt="" src="${trophyArt}"><span><b>Win the pot</b><small>The winner takes it</small></span></div>
   </div>`;
 
 // Days left until the New Year, then a week of wishing it.
@@ -932,7 +934,7 @@ function countdown() {
   const left = newYear();
   const two = (n) => String(n).padStart(2, '0');
   const s = Math.floor(left / 1000);
-  el.textContent = !left ? 'Good games this year' : left > 40 * 86_400_000 ? 'Play money only' : `New Year in ${Math.floor(s / 86400)}d ${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+  el.textContent = !left ? 'Good games this year' : left > 40 * 86_400_000 ? 'Chess with friends' : `New Year in ${Math.floor(s / 86400)}d ${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
 }
 setInterval(countdown, 1000);
 
@@ -941,7 +943,7 @@ const NIGHT = import.meta.glob('./art/night/*.{png,webp}', { eager: true, query:
 function renderHome() {
   const el = $('#home');
   const streak = me?.streak ?? { days: 0, wins: 0 };
-  const key = `${myInvite()?.code} ${JSON.stringify(me?.daily)} ${net.available} ${net.blocked} ${offlineFor > 0} ${streak.days} ${streak.wins} ${me?.rating} ${check && !check.claimedAt} ${gift?.code} ${prefs.tc} ${me?.name} ${me?.wins} ${me?.losses} ${load('history', [])[0]?.id}`;
+  const key = `${myInvite()?.code} ${JSON.stringify(me?.daily)} ${net.available} ${net.blocked} ${offlineFor > 0} ${streak.days} ${streak.wins} ${me?.rating} ${check && !check.claimedAt} ${gift?.code} ${prefs.tc} ${me?.name} ${me?.wins} ${me?.losses} ${load('history', [])[0]?.id} ${tourKey()}`;
   if (key === homeKey && el.firstChild) return renderLobby();
   homeKey = key;
   const gifts = me?.daily;
@@ -951,7 +953,7 @@ function renderHome() {
         <div class="banner-text"><strong class="lit" data-greeting>${greeting()}</strong><span class="count" data-count></span></div>
         <img class="banner-gift" alt="" src="${giftArt}">
       </div>
-      ${giftCard()}${checkCard()}
+      ${giftCard()}${checkCard()}${tourCard()}
       ${myInvite() ? '<button class="card friend-open" data-friend-open><span><b>Your friend link is open</b><small>Waiting for your friend</small></span><i>Open</i></button>' : ''}
       <button class="big-tile play" data-new>
         <span class="rays"></span>
@@ -974,12 +976,12 @@ function renderHome() {
       <div class="listhead"><h2>Open games</h2><span>${me ? `Your Elo ${me.rating}` : ''}</span></div>
       ${net.blocked ? whyCard() : '<div id="lobby-list" class="lobby"></div>'}
       ${recentCard()}
-      <p class="school-line">School project · play money</p>
     </div>`;
   el.querySelector('[data-me]')?.addEventListener('click', () => showTab('profile'));
   el.querySelector('[data-games]')?.addEventListener('click', () => showTab('history'));
   countdown();
   el.querySelector('[data-new]').onclick = openCreate;
+  el.querySelector('[data-tour]')?.addEventListener('click', () => { askTour(); showTab('tour'); });
   el.querySelector('[data-friend-open]')?.addEventListener('click', () => showTab('friend'));
   el.querySelector('[data-open]')?.addEventListener('click', () => el.querySelector('.side-col .listhead').scrollIntoView({ behavior: 'smooth' }));
   el.querySelector('[data-daily]')?.addEventListener('click', () => { if (!net.send({ type: 'daily' })) notify('Not connected. Try again in a moment.'); });
@@ -1411,7 +1413,7 @@ const sideOf = (color) => document.querySelector(`.strip[data-color="${color}"] 
 function renderPot() {
   const g = current();
   const key = mode === 'online' ? online.id : mode === 'local' ? local.game : null;
-  const show = table && !searching && key != null && (mode === 'online' || g.moves.length > 0);
+  const show = table && !searching && key != null && !(mode === 'online' && online.tour) && (mode === 'online' || g.moves.length > 0);
   const el = $('#pot');
   el.hidden = !show;
   document.body.classList.toggle('has-pot', show);
@@ -1616,7 +1618,7 @@ function showTab(name, onBoard = false) {
   document.body.classList.toggle('table', table);
   document.body.classList.toggle('at-home', home);
   document.body.classList.toggle('onboard', name === 'elo');
-  $('#back').hidden = !table && !['new', 'friend', 'top', 'invite'].includes(name);
+  $('#back').hidden = !table && !['new', 'friend', 'top', 'invite', 'tour'].includes(name);
   if (changed) {
     scrollTo(0, 0);
     // Forces the page to be built afresh, so its entrance plays.
@@ -1650,6 +1652,7 @@ function renderPage() {
   if (tab === 'friend') friendPage($('#page'));
   if (tab === 'top') topPage($('#page'));
   if (tab === 'invite') invitePage($('#page'));
+  if (tab === 'tour') tourPage($('#page'));
   if (tab === 'elo') eloPage($('#page'));
 }
 
@@ -1834,10 +1837,12 @@ function profilePage(el) {
     ${me ? ladderCard() + badgeCard() : ''}
     ${me?.streak ? `<div class="streaks"><div><img class="flame" alt="" src="${dayArt}"><span><b>${me.streak.days}</b><small>Day streak</small></span></div><div><img class="bolt" alt="" src="${streakArt}"><span><b>${me.streak.wins}</b><small>Win streak</small></span></div></div>` : ''}
     ${form.length ? `<div class="card"><span>Last games</span><div class="form">${form.map(([k, letter, word]) => `<i class="${k}" title="${word}">${letter}</i>`).join('')}</div></div>` : ''}
-    ${ownerCard()}${isOwner ? ownerSocialCards(ownerSocial) : ''}
+    ${ownerCard()}${isOwner ? ownerSocialCards(ownerSocial) + ownerTourCard(ownerSocial) + ownerAutoCard(ownerSocial?.auto, toursOn()) : ''}
     <div class="card"><label class="field"><span>Display name</span><input type="text" maxlength="20" data-name value="${esc(me?.name ?? prefs.name)}"></label></div>`;
   wireGiftCards(el);
   wireOwnerSocial(el);
+  wireOwnerTour(el);
+  wireOwnerAuto(el);
   el.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => openPage(b.dataset.go)));
   el.querySelector('[data-claim]')?.addEventListener('click', claimCheck);
   el.querySelector('[data-newpromo]')?.addEventListener('submit', (e) => {
@@ -1939,7 +1944,6 @@ function showPlay() {
     ${whyCard(false)}
     ${net.available ? `<button class="primary big" data-quick>${net.blocked ? 'Play in Telegram' : 'Quick Play online'}</button>${net.blocked ? '' : '<button data-lobby>Create a game</button>'}` : ''}
     <p class="muted">Every move adds to the pot and the winner takes it, less ${cut}%. You can lose your play stars.</p>
-    <p class="school">${PLAY_MONEY}</p>
     <p class="muted">${net.available ? `Pairs you with a live player within 100 Elo${me ? ` of your ${me.rating}` : ''}.` : 'This copy has no game server, so it plays pass and play only.'}</p>
     ${online && !online.game.result ? '<button class="primary" data-return>Return to your online game</button>' : ''}
     ${localActive() && (mode !== 'local' || local.paused) ? '<button data-resume>Resume pass and play</button>' : ''}
@@ -1985,6 +1989,7 @@ function showResult() {
   const change = mode === 'online' ? online.ratingChange?.[online.color] : null;
   const rating = change != null ? online.players[online.color].rating + change : null;
   const pot = mode === 'online' ? online.pot : g.pot;
+  const tourGame = mode === 'online' && Boolean(online.tour);
   const side = mode === 'online' ? online.color : g.result.winner;
   const gain = side ? pot?.delta[side] ?? 0 : 0;
   const { winner, reason } = g.result;
@@ -1995,12 +2000,11 @@ function showResult() {
   const streak = mode === 'online' ? me?.streak : null;
   const d = openDialog('#modal', title, `<div class="result-art ${winner ? 'bright' : ''}">${scene(winner === 'w' ? 'winw' : winner === 'b' ? 'lose' : 'draw')}</div>
     <p class="how">${esc(resultText())}</p>
-    ${side && !aborted ? `<div class="prize ${gain < 0 ? 'minus' : ''}">${ICON(starIcon)}<b data-gain>${gain > 0 ? '+' : ''}${gain}</b></div>` : ''}
-    ${aborted ? '' : `<p class="split">Pot ${pot?.pot ?? 0}, the game keeps ${pot?.cut ?? 0} · ${many(Math.ceil(g.moves.length / 2), 'move')}</p>`}
+    ${side && !aborted && !tourGame ? `<div class="prize ${gain < 0 ? 'minus' : ''}">${ICON(starIcon)}<b data-gain>${gain > 0 ? '+' : ''}${gain}</b></div>` : ''}
+    ${aborted || tourGame ? '' : `<p class="split">Pot ${pot?.pot ?? 0}, the game keeps ${pot?.cut ?? 0} · ${many(Math.ceil(g.moves.length / 2), 'move')}</p>`}
     ${streak && (streak.wins > 1 || streak.days > 1) ? `<div class="chips">${streak.wins > 1 && won ? `<span><img alt="" src="${streakArt}"><b>${streak.wins}</b> wins in a row</span>` : ''}${streak.days > 1 ? `<span><img alt="" src="${dayArt}"><b>${streak.days}</b> day streak</span>` : ''}</div>` : ''}
     ${rank ? `<div class="rankup with-badge"><img alt="" src="${rankArt(rank.name)}"><div><b>${esc(rank.name)}</b><span>Elo ${rating} <em class="${change < 0 ? 'down' : 'up'}">${change >= 0 ? '+' : ''}${change}</em></span></div><i><u style="--to:${Math.min(1, rank.share)}"></u></i></div>` : ''}
-    <p class="muted center">Play stars only. School project.</p>
-    <button class="primary big" data-again>Play again</button>
+    <button class="primary big" data-again>${tourGame ? 'Back to the tournament' : 'Play again'}</button>
     <div class="row"><button data-review>Review</button><button data-home>Home</button></div>`);
   d.classList.add('win');
   if (won) {
@@ -2011,6 +2015,7 @@ function showResult() {
   d.querySelector('[data-review]').onclick = () => { d.close(); showMoves(); };
   d.querySelector('[data-home]').onclick = () => { d.close(); showTab('play'); };
   d.querySelector('[data-again]').onclick = () => {
+    if (tourGame) { d.close(); askTour(); return showTab('tour'); }
     // Online: ask the same player. The result stays up behind the request.
     if (mode === 'online') return askRematch(online.id);
     d.close();
@@ -2057,6 +2062,15 @@ initElo({
   changed: () => { if (tab === 'elo') renderPage(); },
   accepted: () => load('rules2', false),
   busy: () => table,
+});
+initTour({
+  net, esc, face, ICON, starIcon, big, notify, showTab,
+  tab: () => tab,
+  offset: () => offset,
+  changed: () => {
+    if (tab === 'tour') renderPage();
+    else if (tab === 'play' && !table) renderHome();
+  },
 });
 initSocial({
   net, esc, face, ICON, starIcon, big, notify, showTab, openDialog, openCreate,

@@ -105,6 +105,7 @@ const PLACES = {
   play: () => castle() + boards(), gift: () => night() + snow(), open: () => PLACES.hall(),
   cups: () => PLACES.hall(), vault: () => PLACES.hall(), lost: () => PLACES.hall(), won: () => PLACES.play(),
   hall: () => castle('#2b3763') + boards('#232d52', '#35426f'), // trophy, chest, a lost or drawn game
+  tour: () => castle('#27633f') + boards('#1d5034', '#2a6b46'), // the tournament card
 };
 // pictures that bring their own place with them (the main screen cards add theirs themselves)
 const AT = { create: 'play', trophy: 'cups', treasure: 'vault', winw: 'won', lose: 'lost', draw: 'lost' };

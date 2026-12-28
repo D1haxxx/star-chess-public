@@ -93,7 +93,7 @@ function invitedDialog(m) {
   const d = app.openDialog('#modal', 'A friend invites you', `
     <div class="invite-from">${app.face(m.name, m.photo)}<span><b>${app.esc(m.name)} ${crownMark(m.crown)}</b><small>${m.rating} Elo</small></span></div>
     <div class="terms-big"><b>${stars(m.stars)} a move</b><b>${TIME_CONTROLS[m.tc].label}</b></div>
-    <p class="muted center">Every move adds to the pot and the winner takes it, less the game fee. Play stars only.</p>
+    <p class="muted center">Every move adds to the pot and the winner takes it, less the game fee.</p>
     <button class="primary big" data-yes>Play</button>
     <button data-no>Not now</button>`);
   d.querySelector('[data-yes]').onclick = () => { d.close(); app.net.send({ type: 'invite_accept', code: m.code }); };
@@ -195,6 +195,7 @@ export const socialCards = () => `<div class="doors">
 export function openPage(name) {
   if (name === 'top') app.net.send({ type: 'top' });
   if (name === 'invite') app.net.send({ type: 'referral' });
+  if (name === 'tour') app.net.send({ type: 'tour' });
   app.showTab(name);
 }
 export const refreshDoors = () => {
@@ -231,6 +232,29 @@ export function wireOwnerSocial(el) {
   });
 }
 
+/* ---------- messages the bot sends by itself ---------- */
+
+export function ownerAutoCard(auto, tours) {
+  if (!auto) return '';
+  const zone = auto.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const toggle = (key, label) => `<label class="check"><span><b>${label}</b></span><input type="checkbox" data-auto="${key}" ${auto[key] ? 'checked' : ''}></label>`;
+  return `<div class="card why" data-autocard><b>Automatic messages</b>
+    ${toggle('daily', 'Daily gift')}
+    <label class="field"><span>Daily gift time</span><select data-auto-hour>${Array.from({ length: 12 }, (_, i) => i + 9).map((h) => `<option value="${h}" ${h === auto.dailyHour ? 'selected' : ''}>${h}:00</option>`).join('')}</select></label>
+    ${toggle('wins', 'Most wins, on Mondays')}
+    ${tours ? toggle('tour', 'Tournaments') : ''}
+    <span class="muted">Times are ${app.esc(zone)}. Nothing goes at night, and a player gets at most one a day.</span></div>`;
+}
+
+export function wireOwnerAuto(el) {
+  const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const send = (change) => {
+    if (!app.net.send({ type: 'auto_set', ...change })) app.notify('Not connected. Try again in a moment.');
+  };
+  el.querySelectorAll('[data-auto]').forEach((box) => (box.onchange = () => send({ [box.dataset.auto]: box.checked, ...(box.checked && { zone: zone() }) })));
+  el.querySelector('[data-auto-hour]')?.addEventListener('change', (e) => send({ dailyHour: Number(e.target.value), zone: zone() }));
+}
+
 /* ---------- server messages ---------- */
 
 // Looks at a friend's link once the player has accepted the rules.
@@ -238,7 +262,7 @@ export function lookAtLink() {
   if (!app.accepted() || !app.net.online) return;
   if (wanted) {
     // A new player's Elo test comes first. The daily gift is on the main screen already.
-    if (document.querySelector('#page')?.dataset.page !== 'elo' && (wanted === 'top' || wanted === 'invite')) openPage(wanted);
+    if (document.querySelector('#page')?.dataset.page !== 'elo' && (wanted === 'top' || wanted === 'invite' || wanted === 'tour')) openPage(wanted);
     wanted = null;
   }
   if (!asked) return;

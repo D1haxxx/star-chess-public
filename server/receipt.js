@@ -17,13 +17,13 @@ export const caption = ({ ref, amount, fee, net, at }) =>
   `Star Chess cash out receipt\n${figure(amount)} play stars\n${fees({ fee, net })}Number: ${ref}\nDate: ${when(at)}\n\nPlay money. Nothing is paid out.`;
 
 export const checkCaption = ({ amount, number, players }) =>
-  `Star Chess welcome check ${number} of ${players}\n${amount} play stars for you.\n\nPlay money. It cannot be exchanged for anything.`;
+  `Star Chess welcome check ${number} of ${players}\n${amount} play stars for you.`;
 
 export const receiptPng = ({ ref, amount, fee, net, at, name }) =>
   slip({ art: 'slip-cash', amount, rows: [...(fee ? [['Fee', figure(fee)], ['To demo wallet', figure(net)]] : []), ['Number', ref], ['Date', when(at)], ['Player', short(name)]], stamp: 'Play money. Nothing is paid out.' });
 
 export const checkPng = ({ amount, number, players, at, name }) =>
-  slip({ art: 'slip-welcome', amount, rows: [['Check', `${number} of ${players}`], ['Date', when(at)], ['Player', short(name)]], stamp: 'Play money. Not real money.' });
+  slip({ art: 'slip-welcome', amount, rows: [['Check', `${number} of ${players}`], ['Date', when(at)], ['Player', short(name)]], stamp: 'Welcome to Star Chess' });
 
 // Words drawn on the pictures below go through this.
 const draw = (width, height, body) => new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Nunito" font-weight="800">${body}</svg>`,
@@ -57,7 +57,6 @@ function slip({ art, amount, rows, stamp }) {
     ${text(952, 268, 100, '#3a1d0b', amount.toLocaleString('en-US'))}${text(952, 308, 30, '#8a5a34', 'play stars')}
     <path d="M716 336h472" stroke="#c9a46a" stroke-width="3" stroke-dasharray="12 10"/>
     ${rows.map(([label, value], i) => { const y = many ? 384 + i * 39 : 396 + i * 58; return text(716, y, 29, '#8a5a34', label, 'start') + text(1188, y, 29, '#3a1d0b', value, 'end'); }).join('')}
-    <rect x="716" y="566" width="472" height="58" rx="14" fill="none" stroke="#a8321e" stroke-width="4" stroke-dasharray="14 8"/>
-    ${text(952, 604, 25, '#a8321e', stamp)}
-    ${text(952, 656, 22, '#8a5a34', 'School project')}`);
+    ${stamp ? `<rect x="716" y="566" width="472" height="58" rx="14" fill="none" stroke="#a8321e" stroke-width="4" stroke-dasharray="14 8"/>
+    ${text(952, 604, 25, '#a8321e', stamp)}` : ''}`);
 }

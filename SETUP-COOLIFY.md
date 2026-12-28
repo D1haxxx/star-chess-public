@@ -1,6 +1,6 @@
 # Put Star Chess on your Coolify server
 
-School project, play money only. Takes three places: GitHub, Coolify and Telegram.
+Play stars are not real money. Takes three places: GitHub, Coolify and Telegram.
 
 **Never send your bot token or any password to ChatGPT or anyone else.** You type the token only into Coolify.
 
@@ -101,8 +101,11 @@ A new player is offered a test once, before their first real game: three short r
 ## Promo messages
 As the owner, send `/send` to the bot and pick a ready message (gift check, promo code, daily gift, most wins, invite a friend, tournament, go play). You see it first, then press **Send to all players** or **Only give me the link**. Nothing goes out by itself. Players can send `/stop` to get no more of these, and `/news` to get them again.
 
-## Tournaments (switched off for now)
-`TOURNAMENTS=on` in the environment switches them on. `/tournament 60 30 3+2 200 100 50` makes one that starts in 60 minutes, lasts 30, with 3 | 2 games and prizes of 200, 100 and 50 play stars; `/tournament cancel` stops it. Joining is free and no stars are played for. Players who joined and are free are paired again and again; a win is 2 points, a draw 1. A game scores after 10 half-moves or a mate, and only two games between the same two players score. Prizes need at least 3 players who played. A player who does not make their first move is paused until they press Resume.
+## Automatic sending
+Off until you switch it on, under `/send` > **Automatic sending** or with `/auto`. First set your time zone: `/auto timezone +3` or `/auto timezone Europe/London`. Then: `/auto daily on` (once a day at 17:00, or the hour you set with `/auto daily 18`, only to players who have not taken the gift), `/auto wins on` (Mondays: last week's winners and the new week) and `/auto tournament on` (when you make one, and 10 minutes before it starts to those who joined). At most one a day to a player, not counting that reminder; nothing between 21:00 and 9:00 your time; `/stop` is respected; you get a report after each.
+
+## Tournaments
+`/tournament 60 30 3+2 200 100 50` makes one that starts in 60 minutes, lasts 30, with 3 | 2 games and prizes of 200, 100 and 50 play stars; `/tournament cancel` stops it. Joining is free and no stars are played for. Players who joined and are free are paired again and again; a win is 2 points, a draw 1. A game scores after 10 half-moves or a mate, and only two games between the same two players score. Prizes need at least 3 players who played. A player who does not make their first move is paused until they press Resume.
 
 ## Play again
 After a game either player can ask for another with the same stars a move and time. Colours swap and the pot starts empty. The other player has 30 seconds to accept; if they decline, leave or do not answer, nothing is taken. Only the first rated game of the day between two players changes ratings, and on the weekly list only one win a day counts against the same player.

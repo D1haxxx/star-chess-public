@@ -1,4 +1,4 @@
-# Star Chess on Coolify. School project: play money only, no payments.
+# Star Chess on Coolify. Play stars are not real money; there are no payments.
 # Coolify's own proxy handles the web address and HTTPS, so no ports are opened here.
 services:
   game:

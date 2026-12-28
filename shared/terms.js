@@ -1,5 +1,5 @@
 // Shown in the game before first play and by the bot's /terms.
-export const PLAY_MONEY = 'School project. Play money only: stars cannot be bought, sold or exchanged for anything.';
+export const PLAY_MONEY = 'Play stars are not real money: they cannot be bought, sold or exchanged for anything.';
 
 export const terms = ({ cut = 5, minCut = 5, step = 0.25, cashFee = 5 } = {}) => [
   PLAY_MONEY,

@@ -1,10 +1,10 @@
 // The Telegram bot. It sets itself up from the token alone: Play button, commands, description.
 // It takes no payments of any kind.
-import { terms, PLAY_MONEY } from '../shared/terms.js';
+import { terms } from '../shared/terms.js';
 import { describe } from './promos.js';
 import { caption, receiptPng, checkCaption, checkPng, giftPng } from './receipt.js';
 
-const DESCRIPTION = 'Play chess for play stars. School project, play money.';
+const DESCRIPTION = 'Play chess with play stars. They are not real money.';
 
 export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, onMute = () => {}, cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
   const base = `https://api.telegram.org/bot${botToken}/`;
@@ -71,7 +71,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       const answer = onPromo(m.from?.id, m.text.trim().split(/\s+/).slice(1));
       return answer ? reply(m.chat.id, answer) : undefined;
     }
-    if (command === '/gift' || command === '/announce' || command === '/invite' || command === '/daily' || command === '/prizes' || command === '/referral' || command === '/send' || command === '/tournament') {
+    if (command === '/gift' || command === '/announce' || command === '/invite' || command === '/daily' || command === '/prizes' || command === '/referral' || command === '/send' || command === '/tournament' || command === '/auto') {
       const answer = await onMessageCommand(m.from?.id, command, m.text.slice(m.text.split(/\s/)[0].length).trim());
       return answer ? reply(m.chat.id, answer) : undefined;
     }
@@ -112,12 +112,12 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       if (used) {
         const open = new URL(hasGame ? publicUrl : 'https://invalid');
         open.searchParams.set('promo', used.code);
-        const text = used.error ?? `Code ${used.code} applied: ${describe(used.promo)}. Top up on the Stars page. Play money only.`;
+        const text = used.error ?? `Code ${used.code} applied: ${describe(used.promo)}. Top up on the Stars page.`;
         await reply(m.chat.id, text, hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play', style: 'success', web_app: { url: open.href } }]] } } : {});
         return onStart(m.from);
       }
       const button = hasGame && { reply_markup: { inline_keyboard: [[{ text: 'Play', style: 'success', web_app: { url: publicUrl } }]] } };
-      await reply(m.chat.id, `Star Chess. ${PLAY_MONEY} Send /terms for the rules.`, button || {});
+      await reply(m.chat.id, 'Star Chess. Play chess with play stars. Send /terms for the rules.', button || {});
       return onStart(m.from);
     }
   }
@@ -131,6 +131,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       hasGame && ['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: publicUrl } } }],
       ['setMyCommands', { commands: [{ command: 'start', description: 'Play Star Chess' }, { command: 'terms', description: 'Read the rules' }, { command: 'stop', description: 'Stop news messages' }] }],
       ['setMyShortDescription', { short_description: DESCRIPTION }],
+      ['setMyDescription', { description: `Star Chess. ${DESCRIPTION}` }], // the text on an empty chat
     ];
     for (const [method, params] of extras.filter(Boolean)) {
       try {
