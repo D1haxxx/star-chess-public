@@ -1,8 +1,8 @@
 // TEMPORARY: the owner's test withdrawal on TON's TEST network. The coins are worthless. To be removed after the test.
 // Off until the owner sends /tontest on. The test balance is in test TON and kept apart from game balances:
-// test TON paid in from the owner's testnet wallet, or pretend test stars converted at a made-up rate.
+// test TON topped up from a second test wallet that stands for the owner's own, or pretend test stars at a made-up rate.
 // Real Telegram Stars never go in (the payment test's Star stays fully refundable).
-// The test wallet is made here; its 24 words stay in the server's own data and are never sent anywhere.
+// Both test wallets are made here, so no wallet app is needed; their words stay in the server's data and are never sent anywhere.
 // There is no setting for the main network: the address and the wallet version are tied to the test network.
 // To remove: delete this file and test/tontest.test.js, the lines marked "tontest" in bot.js and index.js,
 // and the three @ton packages from package.json (then npm install).
@@ -13,6 +13,8 @@ export const PER_STAR = 10_000_000n; // a made-up test rate: 1 Star = 0.01 test 
 const MAX_OUT = NANO; // at most 1 test TON in one withdrawal
 const MAX_BALANCE = 100n * NANO;
 const PRETEND = 100; // pretend stars converted by one press
+const TOP_UP = NANO / 2n;
+const EXTRA = NANO / 10n; // sent along with a top up and left in the bot's wallet for network fees
 const FEES = 50_000_000n; // left in the wallet for the network's fees
 
 const ton = (nano) => `${nano / NANO}.${String(nano % NANO).padStart(9, '0').replace(/0+$/, '') || '0'}`;
@@ -46,16 +48,6 @@ export function testnet() {
     // Not bounceable, so that the first coins from the faucet stay in a wallet that has not been used yet.
     async address(words) {
       return (await open(words)).wallet.address.toString({ testOnly: true, bounceable: false });
-    },
-    // The destination, or null when it is not a test network address.
-    async check(text) {
-      const { Address } = await import('@ton/core');
-      try {
-        const { isTestOnly, address } = Address.parseFriendly(text);
-        return isTestOnly ? address.toString({ testOnly: true, bounceable: false }) : null;
-      } catch {
-        return null;
-      }
     },
     async balance(words) {
       const { client, wallet } = await open(words);
@@ -91,15 +83,16 @@ export function testnet() {
   };
 }
 
-export function tonTest({ store, isOwner, call, reply, chain = testnet(), log = console }) {
+export function tonTest({ store, isOwner, call, reply, chain = testnet(), log = console, wait = 3000 }) {
   const isOn = () => store.setting('tontest') === 'on';
-  const to = () => store.setting('tontest_to') || '';
   let busy = false;
 
-  async function words() {
-    if (!store.setting('tontest_words')) store.setSetting('tontest_words', await chain.newWords());
-    return store.setting('tontest_words');
+  async function wallet(setting) {
+    if (!store.setting(setting)) store.setSetting(setting, await chain.newWords());
+    return store.setting(setting);
   }
+  const house = () => wallet('tontest_words'); // the bot's side
+  const mine = () => wallet('tontest_my_words'); // stands for the owner's own wallet
 
   const balance = () => BigInt(store.setting('tontest_nano') || '0');
   const setBalance = (nano) => store.setSetting('tontest_nano', String(nano < 0n ? 0n : nano > MAX_BALANCE ? MAX_BALANCE : nano));
@@ -107,16 +100,19 @@ export function tonTest({ store, isOwner, call, reply, chain = testnet(), log = 
   const amount = (nano) => `${ton(nano)} test TON (${nano / PER_STAR} test stars)`;
   const RATE = `1 test star = ${ton(PER_STAR)} test TON (a made-up test rate; test coins are worth nothing).`;
   const out = () => (balance() < MAX_OUT ? balance() : MAX_OUT);
+  const onChain = async (words) => chain.balance(words).then((n) => `${ton(n)} test TON`, () => 'not known just now');
 
   const withdrawButton = (nano) => [`Withdraw ${ton(nano)} test TON`, `tontest:withdraw:${nano}`];
-  const buttons = () => [['I sent test TON, check', 'tontest:check'], [`Convert ${PRETEND} pretend stars`, 'tontest:stars'], ...(balance() ? [withdrawButton(out())] : [])];
+  const buttons = () => [[`Top up ${ton(TOP_UP)} test TON`, 'tontest:topup'], [`Convert ${PRETEND} pretend stars`, 'tontest:stars'], ...(balance() ? [withdrawButton(out())] : []), ['Refresh balances', 'tontest:check']];
 
-  const setUpText = async () => `The TON test is on. It uses TON's test network only.\n\n1. Get free test coins from @testgiver_ton_bot into your own testnet wallet, and also into the bot's test wallet, for fees:\n${await chain.address(await words())}\n\n2. Send me your testnet wallet address like this:\n/tontest YOUR_ADDRESS\n\n/tontest off switches it off.`;
-
-  const panel = async () => ({
-    text: `Test balance: ${amount(balance())}.\n${RATE}\n\nTo pay in, send test TON from your wallet to the bot's test wallet and press check:\n${await chain.address(await words())}\n\nOr convert pretend stars. No real Telegram Stars are used.`,
-    buttons: buttons(),
-  });
+  const panel = async () => {
+    const [my, bots] = [await mine(), await house()];
+    const [own, held] = [await onChain(my), await onChain(bots)];
+    return {
+      text: `TON test (test network only).\n\nIn the game: ${amount(balance())}\nYour test wallet: ${own}\nThe bot's test wallet: ${held}\n${RATE}\n\nFree test coins: send this address to @testgiver_ton_bot (your test wallet):\n${await chain.address(my)}\n\nThe bot's wallet, for its fees if you only convert pretend stars:\n${await chain.address(bots)}`,
+      buttons: buttons(),
+    };
+  };
 
   // Pretend stars: nothing is paid for them.
   function convert(chatId) {
@@ -133,30 +129,54 @@ export function tonTest({ store, isOwner, call, reply, chain = testnet(), log = 
       await work();
     } catch (e) {
       log.error(`tontest: ${e.message}`);
-      await reply(chatId, `The test network did not answer as expected: ${String(e.message).slice(0, 200)}. Look at your wallet before you try again.`);
+      await reply(chatId, `The test network did not answer as expected: ${String(e.message).slice(0, 200)}. Press Refresh balances before you try again.`);
     } finally {
       busy = false;
     }
   }
 
-  const check = (chatId) => alone(chatId, async () => {
-    const found = await chain.incoming(await words(), to(), store.setting('tontest_lt') || '0');
-    if (!found.length) return reply(chatId, { text: 'Nothing new from your wallet yet. It can take a minute.', buttons: buttons() });
-    const nano = found.reduce((sum, t) => sum + t.nano, 0n);
+  // Counts what has arrived at the bot from the owner's test wallet. Resolves to what it added.
+  async function collect() {
+    const found = await chain.incoming(await house(), await chain.address(await mine()), store.setting('tontest_lt') || '0');
+    if (!found.length) return null;
+    const added = found.reduce((sum, t) => sum + (t.nano > EXTRA ? t.nano - EXTRA : 0n), 0n);
     store.setSetting('tontest_lt', found.at(-1).lt);
-    setBalance(balance() + nano);
-    return reply(chatId, { text: `Arrived: ${amount(nano)}.\nTest balance: ${amount(balance())}.`, buttons: buttons() });
+    setBalance(balance() + added);
+    return added;
+  }
+
+  const check = (chatId) => alone(chatId, async () => {
+    const added = await collect();
+    if (added !== null) await reply(chatId, `Arrived: ${amount(added)}.`);
+    await reply(chatId, await panel());
+  });
+
+  const topUp = (chatId) => alone(chatId, async () => {
+    const my = await mine();
+    const held = await chain.balance(my);
+    const need = TOP_UP + EXTRA + FEES;
+    if (held < need) return reply(chatId, `Your test wallet has ${ton(held)} test TON and a top up needs ${ton(need)}. Send this address to @testgiver_ton_bot for free test coins:\n${await chain.address(my)}`);
+    await reply(chatId, `Topping up ${ton(TOP_UP)} test TON from your test wallet. ${ton(EXTRA)} more stays with the bot for network fees…`);
+    await chain.send(my, await chain.address(await house()), TOP_UP + EXTRA);
+    let added = null;
+    for (let i = 0; i < 6 && added === null; i++) {
+      await sleep(wait);
+      added = await collect();
+    }
+    await reply(chatId, added === null ? 'Sent, but it has not arrived yet. Press Refresh balances in a minute.' : `Arrived: ${amount(added)}.`);
+    await reply(chatId, await panel());
   });
 
   const withdraw = (chatId, nano) => alone(chatId, async () => {
     if (nano > balance()) return reply(chatId, `The test balance is only ${amount(balance())}.`);
-    const key = await words();
+    const key = await house();
     const held = await chain.balance(key);
-    if (held < nano + FEES) return reply(chatId, `The bot's test wallet has ${ton(held)} test TON, which is not enough for this and the fees. Get free test coins from @testgiver_ton_bot for:\n${await chain.address(key)}`);
+    if (held < nano + FEES) return reply(chatId, `The bot's test wallet has ${ton(held)} test TON, which is not enough for this and the fees. Send this address to @testgiver_ton_bot for free test coins:\n${await chain.address(key)}`);
     await reply(chatId, `Sending ${ton(nano)} test TON to your test wallet…`);
     setBalance(balance() - nano); // taken off first, so a timeout or restart cannot let it go twice
-    const taken = await chain.send(key, to(), nano);
-    await reply(chatId, `${taken ? 'Sent. It should show in your test wallet within a minute.' : 'The order was sent, but the network has not confirmed it yet. Look at your wallet before you try again.'}\nTest balance: ${amount(balance())}.\nhttps://testnet.tonviewer.com/${to()}`);
+    const taken = await chain.send(key, await chain.address(await mine()), nano);
+    await reply(chatId, `${taken ? 'Sent. It should show in your test wallet within a minute.' : 'The order was sent, but the network has not confirmed it yet. Press Refresh balances before you try again.'}\nhttps://testnet.tonviewer.com/${await chain.address(await mine())}`);
+    await reply(chatId, await panel());
   });
 
   // Not waited for: the bot must go on answering, a payment above all.
@@ -167,29 +187,20 @@ export function tonTest({ store, isOwner, call, reply, chain = testnet(), log = 
       store.setSetting('tontest', 'off');
       return reply(chatId, 'The TON test is off.');
     }
-    if (arg === 'on') {
-      store.setSetting('tontest', 'on');
-      return reply(chatId, await setUpText());
-    }
+    if (arg === 'on') store.setSetting('tontest', 'on');
     if (!isOn()) return reply(chatId, 'The TON test is off. Send /tontest on to switch it on.');
-    if (!arg) return reply(chatId, to() ? await panel() : await setUpText());
-    if (arg === 'stars') return convert(chatId);
     if (arg === 'withdraw') {
-      if (!to()) return reply(chatId, 'First send your testnet wallet address: /tontest YOUR_ADDRESS');
       const typed = String(extra ?? ton(out())).replace(',', '.').match(/^(\d{1,3})(?:\.(\d{1,9}))?$/);
       const nano = typed ? BigInt(typed[1]) * NANO + BigInt((typed[2] ?? '').padEnd(9, '0')) : 0n;
-      if (nano <= 0n || nano > out()) return reply(chatId, `The test balance is ${amount(balance())}. Withdraw up to ${ton(MAX_OUT)} test TON at a time, like /tontest withdraw 0.1`);
-      return reply(chatId, { text: `${amount(nano)}\nTo: ${to()}`, buttons: [withdrawButton(nano)] });
+      if (nano <= 0n || nano > out()) return reply(chatId, `In the game you have ${amount(balance())}. Withdraw up to ${ton(MAX_OUT)} test TON at a time, like /tontest withdraw 0.1`);
+      return reply(chatId, { text: amount(nano), buttons: [withdrawButton(nano)] });
     }
-    const address = await chain.check(arg);
-    if (!address) return reply(chatId, 'That is not a testnet address. Switch your wallet to the test network and copy the address there (it starts with 0Q or kQ). A main network address is never used.');
-    store.setSetting('tontest_to', address);
-    return reply(chatId, await panel());
+    start(panel().then((p) => reply(chatId, p))); // reads the test network, so not waited for either
   }
 
   async function update({ message: m, callback_query: pressed }) {
     if (pressed) {
-      const found = pressed.data?.match(/^tontest:(check|stars|withdraw:(\d{1,10}))$/);
+      const found = pressed.data?.match(/^tontest:(check|stars|topup|withdraw:(\d{1,10}))$/);
       if (!found) return false;
       const nano = BigInt(found[2] ?? 0);
       await call('answerCallbackQuery', { callback_query_id: pressed.id }).catch(() => {});
@@ -197,8 +208,8 @@ export function tonTest({ store, isOwner, call, reply, chain = testnet(), log = 
       if (!isOwner(pressed.from?.id) || pressed.message?.chat?.type !== 'private') return true;
       if (!isOn()) await reply(chatId, 'The TON test is off.');
       else if (found[1] === 'stars') await convert(chatId);
-      else if (!to()) await reply(chatId, 'First send your testnet wallet address: /tontest YOUR_ADDRESS');
       else if (found[1] === 'check') start(check(chatId));
+      else if (found[1] === 'topup') start(topUp(chatId));
       else if (nano > 0n && nano <= MAX_OUT) start(withdraw(chatId, nano));
       return true;
     }
@@ -207,8 +218,7 @@ export function tonTest({ store, isOwner, call, reply, chain = testnet(), log = 
     if (name !== '/tontest') return false;
     if (!isOwner(m.from?.id)) return true;
     try {
-      // Addresses are case sensitive, so the argument is kept as typed.
-      await command(m.chat.id, ['on', 'off', 'stars', 'withdraw'].includes(arg?.toLowerCase()) ? arg.toLowerCase() : arg, extra);
+      await command(m.chat.id, arg?.toLowerCase(), extra);
     } catch (e) {
       log.error(`tontest: ${e.message}`);
       await reply(m.chat.id, `That did not work: ${String(e.message).slice(0, 200)}`);
