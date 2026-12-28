@@ -3,7 +3,7 @@
 // prizes or cash out. All it can do is be refunded, in the app or with /refund in the bot.
 // To remove (refund everything first): see the list in server/ownertest.js.
 const PAYLOAD = 'paytest';
-export const MAX_STARS = 50;
+export const MAX_STARS = 1000;
 
 export function payTest({ store, isOwner, call, reply, log = console }) {
   const list = () => JSON.parse(store.setting('paytest_payments') || '[]');

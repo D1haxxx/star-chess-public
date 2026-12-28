@@ -2,14 +2,15 @@
 // The server checks that it is the owner (server/ownertest.js, where the list of what to remove is).
 import './ownertest.css';
 
-let app = null; // { net, notify, esc, rerender }
+let app = null; // { net, notify, esc, art, rerender }
 let data = { payments: [], ton: null, note: '' };
 let way = 'stars'; // what the top up is paid with: Stars, TON or USDT
 let coin = 'TON';
 let confirming = false;
 let noteIn = 'top'; // the section the last answer belongs to
 let waiting = false;
-const typed = { stars: '1', ton: '1', out: '1' }; // kept while the page redraws
+const typed = { stars: '', ton: '', out: '1' }; // kept while the page redraws; nothing is chosen to start with
+const PICKS = { stars: [100, 500, 1000], TON: [1, 5, 10], USDT: [10, 50, 100] };
 
 export const initOwnerTest = (ctx) => { app = ctx; };
 export const askOwnerTest = () => {
@@ -20,7 +21,7 @@ export const askOwnerTest = () => {
 const coinData = (name = coin) => data.ton?.coins.find((c) => c.coin === name);
 
 
-const field = (name, label) => `<label class="field"><span>${label}</span><input type="text" inputmode="decimal" maxlength="6" data-xfield="${name}" value="${app.esc(typed[name])}"></label>`;
+const field = (name, label) => `<label class="field"><span>${label}</span><input type="text" inputmode="decimal" maxlength="6" autocomplete="off" data-xfield="${name}" value="${app.esc(typed[name])}"></label>`;
 const off = () => (waiting ? 'disabled' : '');
 const check = () => `<button data-xsend="check" ${off()}>Check payment</button>`;
 const TEST = '<p class="xt-test">Test coins, not real money.</p>';
@@ -38,11 +39,27 @@ function value(name) {
 const money = (name) => `<p class="muted" data-xvalue="${name}">${value(name)}</p>`;
 const ready = () => (!data.ton ? '<p class="muted">Asking Crypto Bot…</p>' : data.ton.problem ? `<p class="xt-note">${app.esc(data.ton.problem)}</p>` : null);
 
+// The three ready amounts, drawn like the game's star packs, with the field for any other amount under them.
+const short = (n) => (n >= 1000 ? `${n / 1000}K` : String(n));
+const packs = (name, kind, unit) => `<div class="packs">${PICKS[kind].map((n, i) => `<button data-xpick="${n}" data-xfor="${name}" aria-pressed="${num(name) === n}">
+  <img class="art" alt="" src="${app.art[i]}"><strong>${short(n)}</strong><span class="muted">${unit}</span></button>`).join('')}</div>`;
+const plain = (limit) => Number(limit).toLocaleString('en-US');
+
+// The pay button says exactly what will be paid.
+function payLabel(name) {
+  const amount = num(name);
+  if (!(amount > 0)) return 'Choose an amount';
+  if (name === 'ton') return `Pay ${plain(amount)} test ${coin}`;
+  return `Pay ${plain(amount)} real Star${amount === 1 ? '' : 's'}`;
+}
+const payButton = (what, name) => `<button class="primary" data-xsend="${what}" data-xpay="${name}" ${waiting || !(num(name) > 0) ? 'disabled' : ''}>${payLabel(name)}</button>`;
+
 function starsPart() {
   const open = data.payments.filter((p) => !p.refunded);
   return `<p class="muted">Real Stars, refundable here. They add nothing in the game.</p>
-    ${field('stars', 'Telegram Stars, 1 to 50')}
-    <button class="primary" data-xsend="buy" ${off()}>Pay with Telegram Stars</button>
+    ${packs('stars', 'stars', 'Stars')}
+    ${field('stars', 'Your amount, 1 to 1,000')}
+    ${payButton('buy', 'stars')}
     ${open.map((p) => `<div class="line"><span>${p.stars} real Star${p.stars === 1 ? '' : 's'} · ${new Date(p.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span><button class="xt-small" data-xrefund="${p.id}" ${off()}>Refund</button></div>`).join('')}`;
 }
 
@@ -50,8 +67,8 @@ function coinsPart() {
   const wait = ready();
   if (wait) return wait;
   const c = coinData();
-  return `${TEST}${field('ton', `Amount, ${c.min} to ${c.max}`)}${money('ton')}
-    <button class="primary" data-xsend="topup" ${off()}>Pay with Crypto Bot</button>
+  return `${TEST}${packs('ton', coin, coin)}${field('ton', `Your amount, ${plain(c.min)} to ${plain(c.max)}`)}${money('ton')}
+    ${payButton('topup', 'ton')}
     ${data.ton.waiting ? check() : ''}`;
 }
 
@@ -65,7 +82,11 @@ function outPart() {
     <button class="primary" data-xreview ${off()}>Cash out</button>`;
 }
 
-const num = (name) => Number(typed[name].trim().replace(',', '.'));
+// Stars are whole, so "1,000" means a thousand; in the coin fields a comma is a decimal point.
+const num = (name) => {
+  const text = typed[name].trim();
+  return Number(name === 'stars' && /^\d{1,3}(,\d{3})+$/.test(text) ? text.replaceAll(',', '') : text.replace(',', '.'));
+};
 const figure = (n) => Number(n.toFixed(6)).toString();
 function fee() {
   const amount = num('out');
@@ -113,7 +134,8 @@ export function wireOwnerTest(el) {
   // One coin for both sections: choosing it in either place shows it in both.
   const pick = (name) => {
     coin = name;
-    if (data.ton?.coins) typed.ton = typed.out = coinData().min.replace(/\.0$/, '');
+    if (data.ton?.coins) typed.ton = '';
+    if (data.ton?.coins) typed.out = coinData().min.replace(/\.0$/, '');
     confirming = false;
     data.note = '';
   };
@@ -128,8 +150,25 @@ export function wireOwnerTest(el) {
     if (way !== 'stars') way = coin;
     redraw();
   });
+  // Pressing a pack, or typing its number, marks it; the pay button follows.
+  const chosen = (name) => {
+    el.querySelectorAll(`[data-xfor="${name}"]`).forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.xpick) === num(name))));
+    const pay = el.querySelector(`[data-xpay="${name}"]`);
+    if (!pay) return;
+    pay.textContent = payLabel(name);
+    pay.disabled = waiting || !(num(name) > 0);
+  };
+  on('[data-xpick]', (b) => {
+    const name = b.dataset.xfor;
+    typed[name] = b.dataset.xpick;
+    el.querySelector(`[data-xfield="${name}"]`).value = typed[name];
+    const line = el.querySelector(`[data-xvalue="${name}"]`);
+    if (line) line.textContent = value(name);
+    chosen(name);
+  });
   el.querySelectorAll('[data-xfield]').forEach((i) => (i.oninput = () => {
     typed[i.dataset.xfield] = i.value;
+    chosen(i.dataset.xfield);
     // The same amount field can be on the page once only, so its value line is next to it.
     const line = el.querySelector(`[data-xvalue="${i.dataset.xfield}"]`);
     if (line) line.textContent = value(i.dataset.xfield);
@@ -162,7 +201,7 @@ function send(section, msg) {
 
 function act(what) {
   document.activeElement?.blur();
-  if (what === 'buy') return send('top', { type: 'test_stars_buy', stars: Number(typed.stars.trim()) });
+  if (what === 'buy') return send('top', { type: 'test_stars_buy', stars: num('stars') });
   if (what === 'topup') return send('top', { type: 'test_ton_topup', amount: typed.ton, coin });
   if (what === 'withdraw') {
     confirming = false; // the answer shows on the cash out form
