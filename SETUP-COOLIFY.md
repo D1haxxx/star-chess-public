@@ -98,11 +98,17 @@ Each player has their own invite link, for people who never used the game (who p
 ## Elo test on first join
 A new player is offered a test once, before their first real game: three short rounds of 10 moves against the computer, which plays stronger or weaker to match. The result becomes their starting Elo; the 5 qualification games still follow and correct it. **Skip** starts them at 1200. It is rough (about 300 either side). Players who already had an account are not asked. It is on; `ELO_TEST=off` in the environment switches it off.
 
-## Play again
-After a game either player can ask for another with the same stars a move and time. Colours swap and the pot starts empty. The other player has 30 seconds to accept; if they decline, leave or do not answer, nothing is taken. Only the first rated game of the day between two players changes ratings, and on the weekly list an opponent counts once.
+## Promo messages
+As the owner, send `/send` to the bot and pick a ready message (gift check, promo code, daily gift, most wins, invite a friend, tournament, go play). You see it first, then press **Send to all players** or **Only give me the link**. Nothing goes out by itself. Players can send `/stop` to get no more of these, and `/news` to get them again.
 
-## Top players of the week
-A point is one **different** opponent beaten that week (Monday 00:00 UTC to the next), in a game of at least 10 half-moves. A place needs 3 points; equal points go to whoever got there first. Prizes for places 1 to 10: 300, 200, 150, then 50 play stars each, added once when the week ends. Number 1 wears a crown for the next week. No entry fee. As the owner, `/prizes` shows them, `/prizes` with ten numbers changes them, `/prizes off` and `/prizes on` switch the stars off and on.
+## Tournaments (switched off for now)
+`TOURNAMENTS=on` in the environment switches them on. `/tournament 60 30 3+2 200 100 50` makes one that starts in 60 minutes, lasts 30, with 3 | 2 games and prizes of 200, 100 and 50 play stars; `/tournament cancel` stops it. Joining is free and no stars are played for. Players who joined and are free are paired again and again; a win is 2 points, a draw 1. A game scores after 10 half-moves or a mate, and only two games between the same two players score. Prizes need at least 3 players who played. A player who does not make their first move is paused until they press Resume.
+
+## Play again
+After a game either player can ask for another with the same stars a move and time. Colours swap and the pot starts empty. The other player has 30 seconds to accept; if they decline, leave or do not answer, nothing is taken. Only the first rated game of the day between two players changes ratings, and on the weekly list only one win a day counts against the same player.
+
+## Most wins of the week
+The list counts wins in the week (Monday 00:00 UTC to the next), in games of at least 10 half-moves. Only one win a day counts against the same player. A place needs 3 wins against 3 different players; equal wins go to whoever got there first. Prizes for places 1 to 10: 300, 200, 150, then 50 play stars each, added once when the week ends. Number 1 wears a crown for the next week. No entry fee. As the owner, `/prizes` shows them, `/prizes` with ten numbers changes them, `/prizes off` and `/prizes on` switch the stars off and on.
 
 ## Who the owner is
 Only the Telegram account **@D1haxxx** gets the owner page, statistics and commands. The first time that account presses **Start** or opens the game, its Telegram number is remembered, so changing the username later changes nothing, and someone else taking the name gets nothing. If `OWNER_ID` is set in Coolify it wins, so leave it empty unless it is your own number.

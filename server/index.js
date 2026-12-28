@@ -16,6 +16,8 @@ import { statusPage } from './status.js';
 import { Daily } from './daily.js';
 import { Top } from './top.js';
 import { Referrals } from './referrals.js';
+import { Tournaments } from './tour.js';
+import { readyPosts } from './posts.js';
 import { EloTest } from './elotest.js';
 import { Gifts, ownerMessages, banner, giftText, validCheck, sendReport, NOBODY } from './gifts.js';
 import { giftPng } from './receipt.js';
@@ -41,7 +43,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   ownerName = process.env.OWNER_USERNAME || 'D1haxxx',
   newPerHour = process.env.NEW_ACCOUNTS_PER_HOUR || 20, trustProxy = process.env.TRUST_PROXY === '1', cutPercent = process.env.CUT_PERCENT || 5, minimumCut = process.env.MIN_CUT || 5, starStep = process.env.STAR_STEP || 0.25, cashFeePercent = process.env.CASH_FEE_PERCENT || 5,
   publicUrl = process.env.PUBLIC_URL, privateGame = process.env.PRIVATE, allowedIds = process.env.ALLOWED_IDS,
-  welcomePlayers = process.env.WELCOME_PLAYERS, welcomeStars = process.env.WELCOME_STARS, telegramFetch, eloTest = process.env.ELO_TEST !== 'off' } = {}) {
+  welcomePlayers = process.env.WELCOME_PLAYERS, welcomeStars = process.env.WELCOME_STARS, telegramFetch, eloTest = process.env.ELO_TEST !== 'off', tournaments = process.env.TOURNAMENTS === 'on' } = {}) {
   // Pasted values often carry spaces, a line break or quotes.
   const unquote = (v) => String(v ?? '').trim().replace(/^["']|["']$/g, '').trim();
   botToken = unquote(botToken);
@@ -180,12 +182,13 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     return name ? `https://t.me/${name}?start=promo_${code}` : `${publicUrl}?promo=${code}`;
   };
   const drops = new Gifts(store, now ?? Date.now);
-  const reach = () => drops.audience().filter((id) => !isOwner(id) && mayPlay(id));
+  const everyone = () => drops.audience().filter((id) => !isOwner(id) && mayPlay(id));
+  const reach = () => everyone().filter((id) => !drops.muted(id)); // /stop leaves them out
   const giftState = () => {
     const name = bot?.status().username;
     return { players: reach().length, list: drops.list().map((g) => ({ ...g, open: drops.open(g), link: name ? `https://t.me/${name}?start=gift_${g.code}` : null })) };
   };
-  const ownerData = () => ({ type: 'owner', stats: store.ownerStats(), welcome: welcomeState(), gifts: giftState(), promos: promos.list().map((p) => ({ ...p, link: promoLink(p.code) })), daily: daily.settings(), top: top.settings(), referral: referrals.settings(), activity: store.activity(), summary: store.summary((now ?? Date.now)()) });
+  const ownerData = () => ({ type: 'owner', stats: store.ownerStats(), welcome: welcomeState(), gifts: giftState(), promos: promos.list().map((p) => ({ ...p, link: promoLink(p.code) })), daily: daily.settings(), top: top.settings(), referral: referrals.settings(), tour: tournaments ? tours.current() : null, activity: store.activity(), summary: store.summary((now ?? Date.now)()) });
   const shareCheck = async (check) => {
     const file = await bot?.gift(ownerNow(), check, giftText(check));
     if (file) drops.setFile(check.id, file);
@@ -199,13 +202,20 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     const own = () => (check || !ownerNow() ? null : bot.broadcast([ownerNow()], { ...message, picture }));
     (async () => {
       await own();
-      if (!chats.length) return bot.say(ownerNow(), NOBODY);
-      return bot.say(ownerNow(), sendReport(await bot.broadcast(chats, { ...message, picture }), !!check));
+      if (!chats.length) return bot.say(ownerNow(), everyone().length ? 'Nobody got it: every player has turned these messages off with /stop.' : NOBODY);
+      const result = await bot.broadcast(chats, { ...message, text: `${message.text}\n\nSend /stop to stop these messages.`, picture });
+      return bot.say(ownerNow(), sendReport(result, !!check, everyone().length - chats.length));
     })().catch((e) => console.error(e.message));
   };
   // "Only give me the link": the same message to the owner alone, with the bot's link to forward.
-  const copyToOwner = ({ kind, text }) => bot?.broadcast([ownerNow()], { picture: banner(kind), text: `${text}\n\nhttps://t.me/${bot.status().username}`, button: 'Play', query: null });
-  const messages = ownerMessages({ gifts: drops, share: shareCheck, send: sendOut, copy: copyToOwner, count: () => reach().length });
+  const copyToOwner = ({ kind, text, query }) => {
+    const start = query?.startsWith('promo=') ? `?start=promo_${query.slice(6)}` : '';
+    return bot?.broadcast([ownerNow()], { picture: banner(kind), text: `${text}\n\nhttps://t.me/${bot.status().username}${start}`, button: 'Play', query: null });
+  };
+  // Switched off until its screens have been seen: nothing about tournaments shows or runs.
+  const posts = () => readyPosts({ gifts: drops, promos, daily, top, referrals, tours: tournaments ? tours : null, store, now: clock() });
+  const preview = (post, note, buttons) => bot?.preview(ownerNow(), post.kind === 'gift' ? { bytes: giftPng(drops.byCode(post.query.slice(5))), type: 'image/png', name: 'gift-check.png' } : banner(post.kind), `${post.text}\n\n—\n${note}`, buttons);
+  const messages = ownerMessages({ gifts: drops, share: shareCheck, send: sendOut, copy: copyToOwner, count: () => reach().length, posts, preview });
   const daily = new Daily(store);
   const clock = now ?? Date.now;
   const top = new Top(store, clock());
@@ -213,6 +223,23 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   const referrals = new Referrals(store, clock);
   const elotest = new EloTest(store, { now: clock, send: (id, message) => send(id, message),
     busy: (id) => !!arena.activeGame(id), applied: (id) => arena.pushProfile(id) });
+  const tourState = (playerId) => ({ type: 'tour', ...tours.view(playerId, (id) => top.crown(id, clock())) });
+  const tours = new Tournaments(store, {
+    now: clock,
+    ready: (id) => sockets.has(id) && !arena.activeGame(id),
+    busy: (id, tour) => arena.activeGame(id)?.tour === tour,
+    pair: (a, b, tc, tour) => arena.start(a, b, tc, 0, null, { tour }),
+    changed: (ids) => { for (const id of ids) send(id, tourState(id)); },
+    note: (id, kind) => send(id, { type: 'tour_note', kind }),
+    over: (winners, ids) => {
+      for (const id of ids) {
+        const won = winners.find((w) => w.playerId === id);
+        arena.pushProfile(id);
+        send(id, { type: 'tour_over', place: won?.place ?? null, stars: won?.stars ?? 0 });
+        send(id, tourState(id));
+      }
+    },
+  });
   const referralState = (playerId) => {
     const { code, ...view } = referrals.view(playerId);
     const name = bot?.status().username;
@@ -238,7 +265,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     bonus: (id, added, room) => promos.redeem(who(id), added, room),
     daily: (id, at) => daily.state(id, at),
     crown: (id) => top.crown(id, clock()),
-    onSettled: (g) => referrals.settled(g),
+    onSettled: (g) => { tours.settled(g); return referrals.settled(g); },
     onTopup: (id, added) => referrals.toppedUp(id, added),
     eloDue: (id) => eloTest && elotest.due(id),
     prize: (id) => top.lastPrize(id, clock()),
@@ -261,6 +288,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     ? createBot({
         botToken, publicUrl, cut, minCut, cashFee, step: Number(starStep), mayPlay,
         onSeen: claimOwner,
+        onMute: (tgId, on) => drops.mute(tgId, on),
         onButton: async (tgId, data) => (isOwner(tgId) ? messages.press(data) : undefined),
         onReferral: (tgId, code) => referrals.arrived(tgId, referrals.owner(code)),
         onFriend: (tgId, code) => {
@@ -272,7 +300,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           return { open: true, text: `${p.name} (Elo ${p.rating}) invites you: ${TIME_CONTROLS[invite.tc].label}, ${invite.stars} play star${invite.stars === 1 ? '' : 's'} a move. Play money only.` };
         },
         onWelcome: welcomeCommand,
-        onMessageCommand: (tgId, command, text) => (!isOwner(tgId) ? null : command === '/daily' ? daily.command(text) : command === '/prizes' ? top.command(text) : command === '/referral' ? referrals.command(text) : messages(command, text)),
+        onMessageCommand: (tgId, command, text) => (!isOwner(tgId) ? null : command === '/daily' ? daily.command(text) : command === '/prizes' ? top.command(text) : command === '/referral' ? referrals.command(text) : command === '/tournament' ? (tournaments ? tours.command(text) : 'Tournaments are not switched on yet.') : messages(command, text)),
         onChat: (tgId) => drops.remember(tgId),
         onGift: (tgId, code) => {
           const check = drops.byCode(code);
@@ -412,8 +440,9 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           return;
         }
         if (!playerId || sockets.get(playerId) !== ws) return;
+        if (!tournaments && String(m.type).startsWith('tour')) return;
         // Online play needs the 18+ confirmation on record.
-        if (['queue', 'open', 'take', 'invite_new', 'invite_accept', 'rematch', 'rematch_accept'].includes(m.type) && !store.player(playerId).adult) return send(playerId, { type: 'error', code: 'not_confirmed' });
+        if (['queue', 'open', 'take', 'invite_new', 'invite_accept', 'rematch', 'rematch_accept', 'tour_join'].includes(m.type) && !store.player(playerId).adult) return send(playerId, { type: 'error', code: 'not_confirmed' });
         switch (m.type) {
           case 'queue': return arena.join(playerId, m.tc);
           case 'open': return arena.open(playerId, m.tc, m.stars);
@@ -508,6 +537,29 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           case 'elo_start': return eloTest && void elotest.start(playerId).then((error) => error && arena.error(playerId, error));
           case 'elo_move': return void elotest.move(playerId, m).then((error) => error && arena.error(playerId, error));
           case 'elo_skip': return eloTest && elotest.skip(playerId);
+          case 'tour': return send(playerId, tourState(playerId));
+          case 'tour_join': {
+            const error = tours.join(playerId);
+            return error && arena.error(playerId, error);
+          }
+          case 'tour_leave': return tours.leave(playerId);
+          case 'tour_new': {
+            if (!isOwner(tgId)) return;
+            const made = tours.create({ inMinutes: m.inMinutes, minutes: m.minutes, tc: m.tc, ...(m.prizes && { prizes: m.prizes }) });
+            if (made.error) return send(playerId, { type: 'promo_error', error: made.error });
+            return send(playerId, ownerData());
+          }
+          case 'tour_cancel':
+            if (!isOwner(tgId)) return;
+            tours.cancel();
+            return send(playerId, ownerData());
+          // The ready messages, on the owner's page.
+          case 'post_list':
+            if (isOwner(tgId)) send(playerId, { type: 'posts', players: reach().length, items: posts().map(({ kind, title, text, button }) => ({ kind, title, text, button })) });
+            return;
+          case 'post_send':
+            if (!isOwner(tgId) || !bot || typeof m.kind !== 'string') return;
+            return void messages.sendReady(m.kind, m.linkOnly === true).then((answer) => answer && bot.say(ownerNow(), answer)).catch((e) => console.error(e.message));
           case 'top': return send(playerId, { type: 'top', ...top.view(playerId, clock()) });
           case 'top_set':
             if (!isOwner(tgId)) return;
@@ -547,7 +599,14 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   });
 
   let closing = false;
-  const tick = setInterval(() => arena.tick(), 200);
+  const tick = setInterval(() => {
+    arena.tick();
+    try {
+      if (tournaments) tours.tick();
+    } catch (e) {
+      console.error(e.message);
+    }
+  }, 200);
   const weekly = setInterval(() => {
     try {
       if (top.payDue(clock())) for (const id of sockets.keys()) arena.pushProfile(id);

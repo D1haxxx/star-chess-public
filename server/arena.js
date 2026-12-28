@@ -84,6 +84,7 @@ export class Arena {
       game: this.view(g.game, color),
       ratingChange: g.ratingChange ?? null,
       pot: g.pot ?? null,
+      tour: g.tour ?? null, // a tournament game: no stars, no "play again"
       now: this.now(),
     };
   }
@@ -118,7 +119,7 @@ export class Arena {
     const waiting = this.rematches.get(gameId);
     if (waiting) return waiting.to === playerId ? this.rematchAccept(playerId, gameId) : undefined; // both pressed it
     const g = typeof gameId === 'string' ? this.store.game(gameId) : null;
-    if (!g?.game.result || (g.white !== playerId && g.black !== playerId)) return this.send(playerId, { type: 'rematch_gone', gameId });
+    if (!g?.game.result || g.tour || (g.white !== playerId && g.black !== playerId)) return this.send(playerId, { type: 'rematch_gone', gameId });
     const to = g.white === playerId ? g.black : g.white;
     if (!this.isOnline(to) || this.activeGame(to)) return this.send(playerId, { type: 'rematch_gone', gameId });
     const me = this.store.player(playerId);
@@ -292,7 +293,7 @@ export class Arena {
     });
   }
 
-  start(a, b, tc, step = this.step, first = null) {
+  start(a, b, tc, step = this.step, first = null, extra = {}) {
     this.leaveQueue(a);
     this.leaveQueue(b);
     // Both are now busy: other "play again" requests with either of them are over.
@@ -306,7 +307,7 @@ export class Arena {
       const p = this.store.player(id);
       return { name: p.name, rating: p.rating, photo: p.photo, games: gamesPlayed(p), crown: this.crown(id) };
     };
-    const g = { id: randomUUID(), white, black, players: { w: info(white), b: info(black) }, game: createGame(tc, step), waitingSince: this.now() };
+    const g = { id: randomUUID(), white, black, players: { w: info(white), b: info(black) }, game: createGame(tc, step), waitingSince: this.now(), ...extra };
     this.games.set(g.id, g);
     this.byPlayer.set(white, g.id);
     this.byPlayer.set(black, g.id);

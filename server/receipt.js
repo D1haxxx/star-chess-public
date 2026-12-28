@@ -9,6 +9,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const plain = (s) => [...String(s)].filter((c) => /[ -~\u00a0-\u024f\u0400-\u052f]/.test(c)).join('').trim();
 export const when = (at) => `${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}, ${new Date(at).toISOString().slice(11, 16)} UTC`;
 
+const short = (name) => plain(name).slice(0, 24) || 'Player';
 const figure = (n) => n.toLocaleString('en-US');
 const fees = ({ fee, net }) => (fee ? `Fee: ${figure(fee)}\nTo demo wallet: ${figure(net)}\n` : '');
 
@@ -19,43 +20,44 @@ export const checkCaption = ({ amount, number, players }) =>
   `Star Chess welcome check ${number} of ${players}\n${amount} play stars for you.\n\nPlay money. It cannot be exchanged for anything.`;
 
 export const receiptPng = ({ ref, amount, fee, net, at, name }) =>
-  slip({ title: 'CASH OUT RECEIPT', amount, rows: [...(fee ? [['Fee', figure(fee)], ['To demo wallet', figure(net)]] : []), ['Number', ref], ['Date', when(at)], ['Player', plain(name) || 'Player']], stamp: 'Play money. Nothing is paid out.' });
+  slip({ art: 'slip-cash', amount, rows: [...(fee ? [['Fee', figure(fee)], ['To demo wallet', figure(net)]] : []), ['Number', ref], ['Date', when(at)], ['Player', short(name)]], stamp: 'Play money. Nothing is paid out.' });
 
 export const checkPng = ({ amount, number, players, at, name }) =>
-  slip({ title: 'WELCOME CHECK', amount, rows: [['Check', `${number} of ${players}`], ['Date', when(at)], ['Player', plain(name) || 'Player']], stamp: 'Play money. Not real money.' });
+  slip({ art: 'slip-welcome', amount, rows: [['Check', `${number} of ${players}`], ['Date', when(at)], ['Player', short(name)]], stamp: 'Play money. Not real money.' });
+
+// Words drawn on the pictures below go through this.
+const draw = (width, height, body) => new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Nunito" font-weight="800">${body}</svg>`,
+  { font: { fontFiles: [font], loadSystemFonts: false, defaultFontFamily: 'Nunito' } }).render().asPng();
+const banner = (name) => fileURLToPath(new URL(`./banners/${name}.png`, import.meta.url));
+const picture = (name) => `data:image/png;base64,${readFileSync(banner(name)).toString('base64')}`;
 
 // The gift check says only what it is and, at the bottom, how much. The rest is in the message text.
 // server/banners/check-<amount>.png is used as it is. Other amounts are written on check-blank.png.
 export function giftPng({ stars }) {
-  const art = (name) => fileURLToPath(new URL(`./banners/check-${name}.png`, import.meta.url));
-  if (existsSync(art(Number(stars)))) return readFileSync(art(Number(stars)));
-  // Star and number centred together, as in the ready-made pictures.
-  const number = Number(stars).toLocaleString('en-US');
-  const left = 640 - (150 + 26 + number.length * 90) / 2;
-  const image = (name) => `data:image/png;base64,${readFileSync(art(name)).toString('base64')}`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Nunito" font-weight="800">
-    <image href="${image('blank')}" width="1280" height="720"/>
-    <image href="${image('star')}" x="${left}" y="360" width="150" height="150"/>
-    <text x="${left + 176}" y="492" font-size="150" fill="#c25a02">${number}</text>
-  </svg>`;
-  return new Resvg(svg, { font: { fontFiles: [font], loadSystemFonts: false, defaultFontFamily: 'Nunito' } }).render().asPng();
+  if (existsSync(banner(`check-${Number(stars)}`))) return readFileSync(banner(`check-${Number(stars)}`));
+  return giftArt(stars);
 }
 
-// One slip of paper on wood, for every kind of check.
-function slip({ title, amount, rows, stamp }) {
-  const text = (y, size, fill, value, extra = '') => `<text x="400" y="${y}" font-size="${size}" fill="${fill}" text-anchor="middle" ${extra}>${esc(value)}</text>`;
-  const row = (y, label, value) => `<text x="120" y="${y}" font-size="30" fill="#8a5a34">${label}</text><text x="680" y="${y}" font-size="30" fill="#3a1d0b" text-anchor="end">${esc(value)}</text>`;
-  // server/banners/slip.png is the paper with its star, in the game's art; the words go on top.
-  const paper = `data:image/png;base64,${readFileSync(fileURLToPath(new URL('./banners/slip.png', import.meta.url))).toString('base64')}`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000" font-family="Nunito" font-weight="800">
-    <image href="${paper}" width="800" height="1000"/>
-    ${text(350, 46, '#3a1d0b', 'Star Chess')}${text(394, 26, '#8a5a34', title, 'letter-spacing="4"')}
-    ${text(520, 112, '#3a1d0b', amount.toLocaleString('en-US'))}${text(566, 30, '#8a5a34', 'play stars')}
-    <path d="M110 610h580" stroke="#c9a46a" stroke-width="3" stroke-dasharray="12 10"/>
-    ${rows.map(([label, value], i) => row(rows.length > 3 ? 645 + i * 34 : 668 + i * 54, label, value)).join('')}
-    <rect x="120" y="808" width="560" height="62" rx="14" fill="none" stroke="#a8321e" stroke-width="4" stroke-dasharray="14 8"/>
-    ${text(849, 27, '#a8321e', stamp)}
-    ${text(960, 24, '#fbe7bd', 'School project')}
-  </svg>`;
-  return new Resvg(svg, { font: { fontFiles: [font], loadSystemFonts: false, defaultFontFamily: 'Nunito' } }).render().asPng();
+// The yellow label with the star and the number. The ready-made pictures are drawn by this too.
+export function giftArt(stars) {
+  const number = Number(stars).toLocaleString('en-US');
+  const width = Math.round(176 + [...number].reduce((w, c) => w + (c === ',' ? 22 : 50), 0));
+  return draw(1280, 720, `<image href="${picture('check-blank')}" width="1280" height="720"/>
+    <rect x="56" y="546" width="${width}" height="112" rx="56" fill="#1c0a04"/>
+    <rect x="56" y="538" width="${width}" height="112" rx="56" fill="#ffc938" stroke="#1c0a04" stroke-width="6"/>
+    <image href="${picture('check-star')}" x="80" y="550" width="88" height="88"/>
+    <text x="184" y="623" font-size="82" fill="#2a1604">${number}</text>`);
+}
+
+// The welcome check and the receipt: the words on the left are in the picture, the details go on its paper.
+function slip({ art, amount, rows, stamp }) {
+  const text = (x, y, size, fill, value, anchor = 'middle') => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${esc(value)}</text>`;
+  const many = rows.length > 3;
+  return draw(1280, 720, `<image href="${picture(art)}" width="1280" height="720"/>
+    ${text(952, 268, 100, '#3a1d0b', amount.toLocaleString('en-US'))}${text(952, 308, 30, '#8a5a34', 'play stars')}
+    <path d="M716 336h472" stroke="#c9a46a" stroke-width="3" stroke-dasharray="12 10"/>
+    ${rows.map(([label, value], i) => { const y = many ? 384 + i * 39 : 396 + i * 58; return text(716, y, 29, '#8a5a34', label, 'start') + text(1188, y, 29, '#3a1d0b', value, 'end'); }).join('')}
+    <rect x="716" y="566" width="472" height="58" rx="14" fill="none" stroke="#a8321e" stroke-width="4" stroke-dasharray="14 8"/>
+    ${text(952, 604, 25, '#a8321e', stamp)}
+    ${text(952, 656, 22, '#8a5a34', 'School project')}`);
 }

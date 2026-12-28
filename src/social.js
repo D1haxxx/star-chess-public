@@ -11,6 +11,7 @@ import trophyArt from './art/trophy.webp';
 let app = null; // { net, esc, face, ICON, starIcon, big, notify, showTab, openDialog, me, gameId, opponent, openCreate }
 let invite = null; // my own friend link, while it is open
 let asked = null; // a friend's code from the address, until it has been looked at
+let wanted = null; // the screen a bot message's button asked for (?go=)
 let top = null;
 let referral = null;
 let again = null; // the "play again" request on screen
@@ -19,11 +20,12 @@ let ticker = 0;
 export const initSocial = (ctx) => {
   app = ctx;
   asked = new URLSearchParams(location.search).get('game');
+  wanted = new URLSearchParams(location.search).get('go');
   setInterval(tick, 1000);
 };
 
 export const myInvite = () => invite;
-export const crownMark = (has) => (has ? `<img class="crown-mark" alt="Winner of last week" src="${crownArt}">` : '');
+export const crownMark = (has) => (has ? `<img class="crown-mark" alt="Most wins last week" src="${crownArt}">` : '');
 
 const clock = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -138,27 +140,28 @@ export function askRematch(gameId) {
 
 const podium = (place) => `<i class="place${place && place <= 3 ? ` p${place}` : ''}">${place ?? '–'}</i>`;
 const player = (r) => `<div class="rank-row${r.you ? ' you' : ''}">${podium(r.place)}${app.face(r.name, r.photo)}
-  <span class="who"><b><span class="nm">${app.esc(r.name)}</span>${crownMark(r.crown)}</b><small>${r.points} ${r.points === 1 ? 'player' : 'players'} beaten</small></span>
+  <span class="who"><b><span class="nm">${app.esc(r.name)}</span>${crownMark(r.crown)}</b><small>${r.points} ${r.points === 1 ? 'win' : 'wins'}</small></span>
   ${r.prize ? `<em>${stars(r.prize)}</em>` : ''}</div>`;
 
 export function topPage(el) {
   if (!top) {
-    el.innerHTML = '<h2>Top players</h2><div class="skeleton"></div><div class="skeleton"></div>';
+    el.innerHTML = '<h2>Most wins</h2><div class="skeleton"></div><div class="skeleton"></div>';
     return;
   }
   const t = top;
-  const mine = t.you.place ? `You are number ${t.you.place}` : t.you.points ? `Beat ${Math.max(0, t.need - t.you.points)} more to get a place` : `Beat ${t.need} different players to get a place`;
-  el.innerHTML = `<h2>Top players</h2>
+  const short = Math.max(t.need - t.you.points, t.need - (t.you.opponents ?? 0));
+  const mine = t.you.place ? `You are number ${t.you.place}` : t.you.points ? `Win ${short} more, against new players, to get a place` : `Win ${t.need} games against ${t.need} different players to get a place`;
+  el.innerHTML = `<h2>Most wins</h2>
     <div class="page-art">${scene('trophy')}</div>
     <div class="card week"><div class="line"><span>This week ends in</span><b data-until="${t.ends}" data-long="1">${long(t.ends - now())}</b></div>
-      <div class="line"><span>${mine}</span><b>${t.you.points} beaten</b></div></div>
+      <div class="line"><span>${mine}</span><b>${t.you.points} ${t.you.points === 1 ? 'win' : 'wins'}</b></div></div>
     ${t.prizes ? `<div class="card"><b>Prizes in play stars</b><div class="prizes">
       ${[0, 1, 2].map((i) => `<div class="p${i + 1}">${i === 0 ? `<img alt="" src="${crownArt}">` : `<img alt="" src="${trophyArt}">`}<span>${['1st', '2nd', '3rd'][i]}</span><b>${stars(t.prizes[i])}</b></div>`).join('')}</div>
       <div class="line"><span>Places 4 to 10</span><b>${Math.min(...t.prizes.slice(3)) === Math.max(...t.prizes.slice(3)) ? `${stars(t.prizes[3])} each` : `${app.big(t.prizes[3])} to ${app.big(t.prizes[9])}`}</b></div>
       <p class="muted">Number 1 also wears the crown for a week.</p></div>` : ''}
     <div class="rank-list">${t.rows.length ? t.rows.map(player).join('') : '<div class="card empty"><p>No wins yet this week. Be the first.</p></div>'}</div>
     ${t.last.length ? `<h3>Last week</h3><div class="rank-list">${t.last.slice(0, 3).map(player).join('')}</div>` : ''}
-    <p class="muted center">A player counts once a week. The game needs at least ${Math.ceil(t.minMoves / 2)} moves each.</p>`;
+    <p class="muted center">One win a day counts against the same player. A game needs at least ${Math.ceil(t.minMoves / 2)} moves each.</p>`;
 }
 
 /* ---------- invite a friend ---------- */
@@ -186,7 +189,7 @@ export function invitePage(el) {
 
 // The two doors on the Profile page.
 export const socialCards = () => `<div class="doors">
-  <button class="door" data-go="top"><img alt="" src="${trophyArt}"><span><b>Top players</b><small>${top ? `Ends in ${long(top.ends - now())}` : 'Weekly prizes'}</small></span></button>
+  <button class="door" data-go="top"><img alt="" src="${trophyArt}"><span><b>Most wins</b><small>${top ? `Ends in ${long(top.ends - now())}` : 'Weekly prizes'}</small></span></button>
   ${referral && !referral.on && !referral.percentOn ? '' : `<button class="door" data-go="invite"><img alt="" src="${giftArt}"><span><b>Invite a friend</b><small>${referral ? (referral.on ? `${referral.stars} stars each` : `${referral.percent}% of top ups`) : 'Stars for you both'}</small></span></button>`}</div>`;
 
 export function openPage(name) {
@@ -232,7 +235,13 @@ export function wireOwnerSocial(el) {
 
 // Looks at a friend's link once the player has accepted the rules.
 export function lookAtLink() {
-  if (!asked || !app.accepted() || !app.net.online) return;
+  if (!app.accepted() || !app.net.online) return;
+  if (wanted) {
+    // A new player's Elo test comes first. The daily gift is on the main screen already.
+    if (document.querySelector('#page')?.dataset.page !== 'elo' && (wanted === 'top' || wanted === 'invite')) openPage(wanted);
+    wanted = null;
+  }
+  if (!asked) return;
   app.net.send({ type: 'invite_view', code: asked });
   asked = null;
 }

@@ -6,7 +6,7 @@ import { caption, receiptPng, checkCaption, checkPng, giftPng } from './receipt.
 
 const DESCRIPTION = 'Play chess for play stars. School project, play money.';
 
-export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
+export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, onMute = () => {}, cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
   const base = `https://api.telegram.org/bot${botToken}/`;
   const stopper = new AbortController();
   const hasGame = publicUrl.startsWith('https://');
@@ -71,9 +71,17 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       const answer = onPromo(m.from?.id, m.text.trim().split(/\s+/).slice(1));
       return answer ? reply(m.chat.id, answer) : undefined;
     }
-    if (command === '/gift' || command === '/announce' || command === '/invite' || command === '/daily' || command === '/prizes' || command === '/referral') {
+    if (command === '/gift' || command === '/announce' || command === '/invite' || command === '/daily' || command === '/prizes' || command === '/referral' || command === '/send' || command === '/tournament') {
       const answer = await onMessageCommand(m.from?.id, command, m.text.slice(m.text.split(/\s/)[0].length).trim());
       return answer ? reply(m.chat.id, answer) : undefined;
+    }
+    if (command === '/stop') {
+      onMute(m.from.id, true);
+      return reply(m.chat.id, 'You will not get news or gift messages any more. Send /news to get them again.');
+    }
+    if (command === '/news') {
+      onMute(m.from.id, false);
+      return reply(m.chat.id, 'You will get news and gift messages again. Send /stop to turn them off.');
     }
     if (command === '/start') onChat(m.from.id);
     if (!mayPlay(m.from?.id)) return reply(m.chat.id, `This game is private. Your Telegram ID is ${m.from?.id}.`);
@@ -85,7 +93,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       if (answer) {
         const open = new URL(hasGame ? publicUrl : 'https://invalid');
         open.searchParams.set('gift', gift);
-        await reply(m.chat.id, answer.text, answer.open && hasGame ? { reply_markup: { inline_keyboard: [[{ text: `Get ${answer.stars} play stars`, web_app: { url: open.href } }]] } } : {});
+        await reply(m.chat.id, answer.text, answer.open && hasGame ? { reply_markup: { inline_keyboard: [[{ text: `Get ${answer.stars} play stars`, style: 'success', web_app: { url: open.href } }]] } } : {});
         return;
       }
       const friend = m.text.match(/^\/start(?:@\w+)? game_([a-f0-9]{16})$/)?.[1];
@@ -93,7 +101,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       if (invite) {
         const open = new URL(hasGame ? publicUrl : 'https://invalid');
         open.searchParams.set('game', friend);
-        await reply(m.chat.id, invite.text, invite.open && hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'See the game', web_app: { url: open.href } }]] } } : {});
+        await reply(m.chat.id, invite.text, invite.open && hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'See the game', style: 'success', web_app: { url: open.href } }]] } } : {});
         return;
       }
       // An invite link: noted, then the usual welcome.
@@ -105,10 +113,10 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
         const open = new URL(hasGame ? publicUrl : 'https://invalid');
         open.searchParams.set('promo', used.code);
         const text = used.error ?? `Code ${used.code} applied: ${describe(used.promo)}. Top up on the Stars page. Play money only.`;
-        await reply(m.chat.id, text, hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play', web_app: { url: open.href } }]] } } : {});
+        await reply(m.chat.id, text, hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play', style: 'success', web_app: { url: open.href } }]] } } : {});
         return onStart(m.from);
       }
-      const button = hasGame && { reply_markup: { inline_keyboard: [[{ text: 'Play', web_app: { url: publicUrl } }]] } };
+      const button = hasGame && { reply_markup: { inline_keyboard: [[{ text: 'Play', style: 'success', web_app: { url: publicUrl } }]] } };
       await reply(m.chat.id, `Star Chess. ${PLAY_MONEY} Send /terms for the rules.`, button || {});
       return onStart(m.from);
     }
@@ -121,7 +129,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     await call('deleteWebhook', {});
     const extras = [
       hasGame && ['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: publicUrl } } }],
-      ['setMyCommands', { commands: [{ command: 'start', description: 'Play Star Chess' }, { command: 'terms', description: 'Read the rules' }] }],
+      ['setMyCommands', { commands: [{ command: 'start', description: 'Play Star Chess' }, { command: 'terms', description: 'Read the rules' }, { command: 'stop', description: 'Stop news messages' }] }],
       ['setMyShortDescription', { short_description: DESCRIPTION }],
     ];
     for (const [method, params] of extras.filter(Boolean)) {
@@ -193,7 +201,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       if (hasGame) {
         const url = new URL(publicUrl);
         url.searchParams.set('check', '1');
-        form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: `Get ${check.amount} play stars`, web_app: { url: url.href } }]] }));
+        form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: `Get ${check.amount} play stars`, style: 'success', web_app: { url: url.href } }]] }));
       }
       await call('sendPhoto', form, 20_000);
       return true;
@@ -212,7 +220,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       form.set('chat_id', String(chatId));
       form.set('caption', `${text}\n\n${link}`);
       form.set('photo', new Blob([giftPng(check)], { type: 'image/png' }), 'gift-check.png');
-      form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: `Get ${check.stars} play stars`, url: link }]] }));
+      form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: `Get ${check.stars} play stars`, style: 'success', url: link }]] }));
       const message = await call('sendPhoto', form, 20_000);
       return message?.photo?.at(-1)?.file_id ?? null;
     } catch (e) {
@@ -227,13 +235,28 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     try {
       const { id } = await call('savePreparedInlineMessage', {
         user_id: Number(userId),
-        result: { type: 'photo', id: `gift${check.id}`, photo_file_id: file, caption, reply_markup: { inline_keyboard: [[{ text: `Get ${check.stars} play stars`, url: link }]] } },
+        result: { type: 'photo', id: `gift${check.id}`, photo_file_id: file, caption, reply_markup: { inline_keyboard: [[{ text: `Get ${check.stars} play stars`, style: 'success', url: link }]] } },
         allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true,
       });
       return id ?? null;
     } catch (e) {
       log.error(safe(e.message));
       return null;
+    }
+  }
+
+  // Shows the owner a message as it would look, with buttons to decide what happens to it.
+  async function preview(chatId, picture, text, buttons) {
+    const form = new FormData();
+    form.set('chat_id', String(chatId));
+    form.set('caption', text);
+    form.set('photo', new Blob([picture.bytes], { type: picture.type }), picture.name);
+    form.set('reply_markup', JSON.stringify({ inline_keyboard: buttons.map(([label, data]) => [{ text: label, callback_data: data }]) }));
+    try {
+      await call('sendPhoto', form, 20_000);
+    } catch (e) {
+      log.error(safe(e.message));
+      await reply(chatId, { text: `${text}\n\n(The picture could not be sent: ${safe(e.message)})`, buttons });
     }
   }
 
@@ -250,7 +273,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
         if (hasGame && query !== null) {
           const url = new URL(publicUrl);
           url.search = query;
-          form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: button, web_app: { url: url.href } }]] }));
+          form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: button, style: 'success', web_app: { url: url.href } }]] }));
         }
         try {
           const message = await call('sendPhoto', form, 20_000);
@@ -280,7 +303,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
 
   // Tells a creator that their friend is ready, so they can come back.
   const friendWaiting = (chatId, name) => reply(chatId, `${name} is ready to play your game. Open Star Chess to start it.`,
-    hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play now', web_app: { url: publicUrl } }]] } } : {});
+    hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play now', style: 'success', web_app: { url: publicUrl } }]] } } : {});
 
   // The profile picture, for players whose app did not hand one over. Null when it is private.
   async function photo(userId) {
@@ -297,5 +320,5 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     }
   }
 
-  return { handle, friendWaiting, receipt, welcome, gift, prepare, broadcast, say: reply, photo, status: () => ({ ...status }), start: () => void run(), stop: () => stopper.abort() };
+  return { handle, preview, friendWaiting, receipt, welcome, gift, prepare, broadcast, say: reply, photo, status: () => ({ ...status }), start: () => void run(), stop: () => stopper.abort() };
 }

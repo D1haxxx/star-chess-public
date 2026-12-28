@@ -8,12 +8,14 @@ import { Resvg } from '@resvg/resvg-js';
 
 const font = fileURLToPath(new URL('./receipt/nunito-800.ttf', import.meta.url));
 
-// A picture saved as server/banners/<kind>.png (or .jpg) replaces the drawn one.
+// A picture saved as server/banners/<kind>.png (or .jpg) is used. A kind with no picture of its own
+// borrows the "go play" one; news is drawn if it has none.
 export function banner(kind) {
   for (const ext of ['png', 'jpg']) {
     const file = fileURLToPath(new URL(`./banners/${kind}.${ext}`, import.meta.url));
     if (existsSync(file)) return { bytes: readFileSync(file), type: ext === 'png' ? 'image/png' : 'image/jpeg', name: `${kind}.${ext}` };
   }
+  if (kind !== 'news' && kind !== 'play') return banner('play');
   const star = (x, y, s, r) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0-92l28 56 62 9-45 44 11 62-56-30-56 30 11-62-45-44 62-9z" fill="#ffc22e" stroke="#c77a0a" stroke-width="7" stroke-linejoin="round"/>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Nunito" font-weight="800">
     <rect width="1280" height="720" fill="#5a2c12"/>
@@ -37,6 +39,7 @@ export class Gifts {
       CREATE TABLE IF NOT EXISTS gifts (id INTEGER PRIMARY KEY AUTOINCREMENT, stars INTEGER NOT NULL, people INTEGER NOT NULL, ends INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, code TEXT, posted INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS gift_claims (gift_id INTEGER NOT NULL, tg_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (gift_id, tg_id));
       CREATE TABLE IF NOT EXISTS chats (tg_id TEXT PRIMARY KEY); -- pressed Start, so the bot may write to them
+      CREATE TABLE IF NOT EXISTS muted (tg_id TEXT PRIMARY KEY); -- sent /stop: no promo messages
     `);
     // A table made by the version before links has neither column.
     const has = new Set(this.db.prepare('PRAGMA table_info(gifts)').all().map((c) => c.name));
@@ -47,6 +50,14 @@ export class Gifts {
 
   remember(tgId) {
     this.db.prepare('INSERT OR IGNORE INTO chats (tg_id) VALUES (?)').run(String(tgId));
+  }
+
+  mute(tgId, on) {
+    this.db.prepare(on ? 'INSERT OR IGNORE INTO muted (tg_id) VALUES (?)' : 'DELETE FROM muted WHERE tg_id=?').run(String(tgId));
+  }
+
+  muted(tgId) {
+    return !!this.db.prepare('SELECT 1 FROM muted WHERE tg_id=?').get(String(tgId));
   }
 
   // Everyone the bot may be able to reach.
@@ -131,8 +142,9 @@ export const INVITE = 'Go play! ♟\n\nOpen games are waiting. Pick your time an
 
 // What the owner is told once a message has gone out: how many got it, and why the others did not.
 export const NOBODY = 'Nobody got it: there are no players to send to yet. A player has to press Start in the bot first. Your own account is not counted.';
-export function sendReport({ sent, total, never = 0, blocked = 0, other = 0, error = null }, gift = false) {
+export function sendReport({ sent, total, never = 0, blocked = 0, other = 0, error = null }, gift = false, muted = 0) {
   const lines = [`Sent to ${sent} of ${total} players.`];
+  if (muted) lines.push(`${muted} turned these messages off with /stop, so they were left out.`);
   if (never) lines.push(`${never} never pressed Start in the bot, so Telegram does not let it write to them.`);
   if (blocked) lines.push(`${blocked} blocked the bot or deleted their account.`);
   if (other) lines.push(`${other} failed. Telegram said: ${error}`);
@@ -143,7 +155,7 @@ export function sendReport({ sent, total, never = 0, blocked = 0, other = 0, err
 // The owner's /gift, /announce and /invite commands. Under each preview are two buttons, "Send to all
 // players" and "Only give me the link"; typing the command again with "send" (or "/gift link") does
 // the same. Nothing goes to players until one of those.
-export function ownerMessages({ gifts, send, share, copy = async () => {}, count = () => gifts.audience().length }) {
+export function ownerMessages({ gifts, send, share, copy = async () => {}, count = () => gifts.audience().length, posts = () => [], preview = async () => {} }) {
   let draft = null;
   const whole = (v, max) => (/^\d+$/.test(v ?? '') && Number(v) >= 1 && Number(v) <= max ? Number(v) : null);
   const status = () => gifts.list().map((g) => `${g.stars} ⭐ for ${g.people}: ${g.claimed} taken, ${gifts.open(g) ? `open until ${until(g.ends)}` : 'closed'}`).join('\n') || 'No gift checks yet.';
@@ -168,12 +180,12 @@ export function ownerMessages({ gifts, send, share, copy = async () => {}, count
       await share(gift);
       return postGift(gift);
     }
-    return announce({ kind: d.kind, text: d.text, button: 'Play', query: '' });
+    return announce({ kind: d.kind, text: d.text, button: d.button ?? 'Play', query: d.query ?? '' });
   }
 
   async function linkOnly() {
     if (draft.kind !== 'gift') {
-      await copy({ kind: draft.kind, text: draft.text });
+      await copy({ kind: draft.kind, text: draft.text, query: draft.query });
       return { text: 'Forward that message, or copy its link, to anyone you like.', buttons: [sendButton(`send:${draft.id}`)] };
     }
     const gift = gifts.create(draft);
@@ -182,8 +194,23 @@ export function ownerMessages({ gifts, send, share, copy = async () => {}, count
     return { text: 'Forward that message, or copy its link, to anyone you like.', buttons: [sendButton(`post:${gift.id}`)] };
   }
 
+  // One of the ready messages, shown to the owner as players would get it.
+  async function pick(kind) {
+    const post = posts().find((p) => p.kind === kind);
+    if (!post) return 'There is nothing to send for that right now.';
+    newDraft({ kind: post.kind, text: post.text, button: post.button, query: post.query, ready: true });
+    // A gift check is already made: sending it also offers it inside the game.
+    if (kind === 'gift') draft.gift = gifts.byCode(post.query.slice(5))?.id;
+    await preview(post, `Nothing is sent yet. It goes to ${players()}, with one button: ${post.button}.`, choices());
+    return '';
+  }
+
   const command = async (name, text) => {
     const args = text.split(/\s+/).filter(Boolean);
+    if (name === '/send') {
+      const ready = posts();
+      return { text: `Pick a message. You see it first; nothing is sent until you say so.\nFor your own words: /announce. For a new gift check: /gift.`, buttons: ready.map((p) => [p.title, `pick:${p.kind}`]) };
+    }
     if (name === '/gift') {
       if (args[0] === 'off') return gifts.stop() ? 'Stopped. Nobody else can take it.' : 'No gift check is open.';
       if (args[0] === 'link') {
@@ -215,14 +242,29 @@ export function ownerMessages({ gifts, send, share, copy = async () => {}, count
   };
 
   // A button under one of those previews.
+  command.pick = pick;
+  // From the owner's page: the same as picking and pressing.
+  command.sendReady = async (kind, linkOnlyToo) => {
+    const answer = await pick(kind);
+    if (answer) return answer;
+    return command.press(`${linkOnlyToo ? 'link' : 'send'}:${draft.id}`);
+  };
   command.press = async (data) => {
     const [what, id] = data.split(':');
+    if (what === 'pick') return pick(id);
     if (what === 'post') {
       const gift = gifts.byId(Number(id));
       if (!gift || !gifts.open(gift)) return 'That check is closed.';
       return gift.posted ? 'That check was already sent to players.' : postGift(gift);
     }
     if ((what !== 'send' && what !== 'link') || draft?.id !== id) return 'That preview is old. Send the command again.';
+    if (draft.ready && draft.kind === 'gift') { // the check exists already
+      const gift = gifts.byId(draft.gift);
+      draft = null;
+      if (!gift || !gifts.open(gift)) return 'That check is closed.';
+      await share(gift);
+      return what === 'send' ? postGift(gift) : { text: 'Forward that message, or copy its link, to anyone you like.', buttons: gift.posted ? [] : [sendButton(`post:${gift.id}`)] };
+    }
     return what === 'send' ? deliver() : linkOnly();
   };
   return command;
