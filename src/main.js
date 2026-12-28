@@ -2069,7 +2069,7 @@ initElo({
   accepted: () => load('rules2', false),
   busy: () => table,
 });
-initOwnerTest({ net, notify, esc, art: PACKS.map((p) => p[2]), rerender: () => tab === 'stars' && renderPage() }); // ownertest
+initOwnerTest({ net, notify, esc, rerender: () => tab === 'stars' && renderPage() }); // ownertest
 initTour({
   net, esc, face, ICON, starIcon, big, notify, showTab,
   tab: () => tab,
