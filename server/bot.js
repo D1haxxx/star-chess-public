@@ -1,57 +1,275 @@
-// The Telegram bot: a Play button, the rules and the hidden command. It takes no payments of any kind.
+// The Telegram bot. It sets itself up from the token alone: Play button, commands, description.
+// It takes no payments of any kind.
 import { terms, PLAY_MONEY } from '../shared/terms.js';
+import { describe } from './promos.js';
+import { caption, receiptPng, checkCaption, checkPng, giftPng } from './receipt.js';
 
-export function createBot({ botToken, publicUrl = '', onSecret = () => {}, cut, step, fetch = globalThis.fetch, log = console }) {
+const DESCRIPTION = 'Play chess for play stars. School project, play money.';
+
+export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
   const base = `https://api.telegram.org/bot${botToken}/`;
   const stopper = new AbortController();
+  const hasGame = publicUrl.startsWith('https://');
+  // What the status page shows. Never holds the token.
+  const status = { state: 'starting', username: null, detail: null };
+  const safe = (text) => String(text).replaceAll(botToken, '***');
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms).unref());
 
-  async function call(method, params, timeout = 8000) {
+  async function call(method, params = {}, timeout = 8000) {
+    const form = params instanceof FormData;
     const res = await fetch(base + method, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(params),
+      ...(form ? { body: params } : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(params) }),
       signal: AbortSignal.any([stopper.signal, AbortSignal.timeout(timeout)]),
     });
     const body = await res.json();
-    if (!body.ok) throw new Error(`${method}: ${body.description ?? res.status}`);
+    if (!body.ok) throw Object.assign(new Error(`${method}: ${body.description ?? res.status}`), { code: body.error_code ?? res.status, retryAfter: body.parameters?.retry_after });
     return body.result;
+  }
+
+  // Which of the four things is wrong, in the words the status page uses.
+  function note(e) {
+    status.state = e.code === 401 || e.code === 404 ? 'bad_token' : e.code === 409 ? 'conflict' : e.code ? 'error' : 'unreachable';
+    status.detail = safe(e.message);
+    log.error(`Telegram: ${status.detail}`);
   }
 
   async function reply(chatId, text, extra = {}) {
     try {
       await call('sendMessage', { chat_id: chatId, text, ...extra });
     } catch (e) {
-      log.error(e.message); // e.g. the user blocked the bot
+      log.error(safe(e.message)); // e.g. the user blocked the bot
     }
   }
 
   async function handle({ message: m }) {
     if (m?.chat?.type !== 'private') return;
+    onSeen(m.from);
     const command = m.text?.split(/[\s@]/)[0];
+    if (command === '/id') return reply(m.chat.id, `Your Telegram ID is ${m.from?.id}.`);
+    if (command === '/welcome') {
+      const answer = onWelcome(m.from?.id, m.text.trim().split(/\s+/)[1]?.toLowerCase());
+      return answer ? reply(m.chat.id, answer) : undefined;
+    }
+    if (command === '/promo') {
+      const answer = onPromo(m.from?.id, m.text.trim().split(/\s+/).slice(1));
+      return answer ? reply(m.chat.id, answer) : undefined;
+    }
+    if (command === '/gift' || command === '/announce' || command === '/invite' || command === '/daily' || command === '/prizes' || command === '/referral') {
+      const answer = await onMessageCommand(m.from?.id, command, m.text.slice(m.text.split(/\s/)[0].length).trim());
+      return answer ? reply(m.chat.id, answer) : undefined;
+    }
+    if (command === '/start') onChat(m.from.id);
+    if (!mayPlay(m.from?.id)) return reply(m.chat.id, `This game is private. Your Telegram ID is ${m.from?.id}.`);
     if (command === '/unlimited') return onSecret(m.from?.id);
-    if (command === '/terms') return reply(m.chat.id, `Star Chess rules\n\n${terms({ cut, step }).join('\n\n')}`);
+    if (command === '/terms') return reply(m.chat.id, `Star Chess rules\n\n${terms({ cut, minCut, step, cashFee }).join('\n\n')}`);
     if (command === '/start') {
-      const button = publicUrl.startsWith('https://') && { reply_markup: { inline_keyboard: [[{ text: 'Play', web_app: { url: publicUrl } }]] } };
-      return reply(m.chat.id, `Star Chess. ${PLAY_MONEY} Send /terms for the rules.`, button || {});
+      const gift = m.text.match(/^\/start(?:@\w+)? gift_([A-Za-z0-9_-]{8,24})$/)?.[1];
+      const answer = gift && onGift(m.from?.id, gift);
+      if (answer) {
+        const open = new URL(hasGame ? publicUrl : 'https://invalid');
+        open.searchParams.set('gift', gift);
+        await reply(m.chat.id, answer.text, answer.open && hasGame ? { reply_markup: { inline_keyboard: [[{ text: `Get ${answer.stars} play stars`, web_app: { url: open.href } }]] } } : {});
+        return;
+      }
+      const friend = m.text.match(/^\/start(?:@\w+)? game_([a-f0-9]{16})$/)?.[1];
+      const invite = friend && onFriend(m.from?.id, friend);
+      if (invite) {
+        const open = new URL(hasGame ? publicUrl : 'https://invalid');
+        open.searchParams.set('game', friend);
+        await reply(m.chat.id, invite.text, invite.open && hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'See the game', web_app: { url: open.href } }]] } } : {});
+        return;
+      }
+      // An invite link: noted, then the usual welcome.
+      const ref = m.text.match(/^\/start(?:@\w+)? ref_([a-f0-9]{12})$/)?.[1];
+      if (ref) onReferral(m.from?.id, ref);
+      const code = m.text.match(/^\/start(?:@\w+)? promo_([A-Za-z0-9_-]{3,24})$/)?.[1];
+      const used = code && onCode(m.from, code);
+      if (used) {
+        const open = new URL(hasGame ? publicUrl : 'https://invalid');
+        open.searchParams.set('promo', used.code);
+        const text = used.error ?? `Code ${used.code} applied: ${describe(used.promo)}. Top up on the Stars page. Play money only.`;
+        await reply(m.chat.id, text, hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play', web_app: { url: open.href } }]] } } : {});
+        return onStart(m.from);
+      }
+      const button = hasGame && { reply_markup: { inline_keyboard: [[{ text: 'Play', web_app: { url: publicUrl } }]] } };
+      await reply(m.chat.id, `Star Chess. ${PLAY_MONEY} Send /terms for the rules.`, button || {});
+      return onStart(m.from);
+    }
+  }
+
+  // Everything BotFather would otherwise have to be told by hand.
+  async function setUp() {
+    status.username = (await call('getMe')).username;
+    // A webhook left by an older app would stop this server from receiving messages.
+    await call('deleteWebhook', {});
+    const extras = [
+      hasGame && ['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: publicUrl } } }],
+      ['setMyCommands', { commands: [{ command: 'start', description: 'Play Star Chess' }, { command: 'terms', description: 'Read the rules' }] }],
+      ['setMyShortDescription', { short_description: DESCRIPTION }],
+    ];
+    for (const [method, params] of extras.filter(Boolean)) {
+      try {
+        await call(method, params);
+      } catch (e) {
+        log.error(safe(e.message)); // not worth stopping the game for
+      }
     }
   }
 
   // Long polling: no public webhook is needed.
-  async function poll() {
+  async function run() {
     let offset = 0;
+    let ready = false;
+    let wait = 0; // the first request returns at once, so the status is known quickly
     while (!stopper.signal.aborted) {
       try {
-        for (const u of await call('getUpdates', { offset, timeout: 30, allowed_updates: ['message'] }, 40_000)) {
+        if (!ready) {
+          await setUp();
+          ready = true;
+        }
+        const updates = await call('getUpdates', { offset, timeout: wait, allowed_updates: ['message'] }, 40_000);
+        Object.assign(status, { state: 'connected', detail: null });
+        wait = 30;
+        for (const u of updates) {
           await handle(u);
           offset = u.update_id + 1; // only confirmed once it has been handled
         }
       } catch (e) {
         if (stopper.signal.aborted) return;
-        log.error(`Telegram: ${e.message}`);
-        await new Promise((r) => setTimeout(r, 3000).unref());
+        note(e);
+        wait = 0;
+        // A webhook set again, or a changed token: go through the set up once more.
+        if (e.code === 401 || e.code === 404 || /webhook/i.test(e.message)) ready = false;
+        await pause(status.state === 'bad_token' ? retryMs * 6 : retryMs);
       }
     }
   }
 
-  return { handle, start: () => void poll(), stop: () => stopper.abort() };
+  // Sends one player their cash out receipt. Resolves to whether it arrived.
+  async function receipt(chatId, entry) {
+    try {
+      const form = new FormData();
+      form.set('chat_id', String(chatId));
+      form.set('caption', caption(entry));
+      form.set('photo', new Blob([receiptPng(entry)], { type: 'image/png' }), `${entry.ref}.png`);
+      await call('sendPhoto', form, 20_000);
+      return true;
+    } catch (e) {
+      log.error(safe(e.message));
+      try {
+        await call('sendMessage', { chat_id: chatId, text: caption(entry) });
+        return true;
+      } catch (again) {
+        log.error(safe(again.message));
+        return false;
+      }
+    }
+  }
+
+  // A welcome check, with a button that opens the game and adds the stars. Resolves to whether it arrived.
+  async function welcome(chatId, check) {
+    try {
+      const form = new FormData();
+      form.set('chat_id', String(chatId));
+      form.set('caption', checkCaption(check));
+      form.set('photo', new Blob([checkPng(check)], { type: 'image/png' }), 'welcome-check.png');
+      if (hasGame) {
+        const url = new URL(publicUrl);
+        url.searchParams.set('check', '1');
+        form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: `Get ${check.amount} play stars`, web_app: { url: url.href } }]] }));
+      }
+      await call('sendPhoto', form, 20_000);
+      return true;
+    } catch (e) {
+      log.error(safe(e.message));
+      return false;
+    }
+  }
+
+  // The owner's copy of a gift check: the picture, its link, and a button that survives forwarding.
+  async function gift(chatId, check, text) {
+    if (!status.username) return reply(chatId, 'The bot is not connected yet. Send /gift link again in a minute.');
+    const link = `https://t.me/${status.username}?start=gift_${check.code}`;
+    try {
+      const form = new FormData();
+      form.set('chat_id', String(chatId));
+      form.set('caption', `${text}\n\n${link}`);
+      form.set('photo', new Blob([giftPng(check)], { type: 'image/png' }), 'gift-check.png');
+      form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: `Get ${check.stars} play stars`, url: link }]] }));
+      const message = await call('sendPhoto', form, 20_000);
+      return message?.photo?.at(-1)?.file_id ?? null;
+    } catch (e) {
+      log.error(safe(e.message));
+      await reply(chatId, `${text}\n\n${link}`);
+      return null;
+    }
+  }
+
+  // Readies the check so the owner can pick a chat for it inside Telegram. Null if Telegram refuses.
+  async function prepare(userId, check, file, caption, link) {
+    try {
+      const { id } = await call('savePreparedInlineMessage', {
+        user_id: Number(userId),
+        result: { type: 'photo', id: `gift${check.id}`, photo_file_id: file, caption, reply_markup: { inline_keyboard: [[{ text: `Get ${check.stars} play stars`, url: link }]] } },
+        allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true,
+      });
+      return id ?? null;
+    } catch (e) {
+      log.error(safe(e.message));
+      return null;
+    }
+  }
+
+  // One message with a banner and one button, to everyone who can be reached. Resolves to how many got it.
+  async function broadcast(chats, { picture, text, button, query }) {
+    let file = null; // Telegram's id for the picture, once it has been uploaded
+    let sent = 0;
+    for (const chatId of chats) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const form = new FormData();
+        form.set('chat_id', String(chatId));
+        form.set('caption', text);
+        form.set('photo', file ?? new Blob([picture.bytes], { type: picture.type }), ...(file ? [] : [picture.name]));
+        if (hasGame) {
+          const url = new URL(publicUrl);
+          url.search = query;
+          form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: button, web_app: { url: url.href } }]] }));
+        }
+        try {
+          const message = await call('sendPhoto', form, 20_000);
+          file ??= message?.photo?.at(-1)?.file_id ?? null;
+          sent++;
+          break;
+        } catch (e) {
+          if (stopper.signal.aborted) return sent;
+          if (e.code !== 429) break; // blocked the bot or never pressed Start
+          await pause((e.retryAfter ?? 1) * 1000);
+        }
+      }
+      await pause(50); // Telegram allows about thirty messages a second
+    }
+    return sent;
+  }
+
+  // Tells a creator that their friend is ready, so they can come back.
+  const friendWaiting = (chatId, name) => reply(chatId, `${name} is ready to play your game. Open Star Chess to start it.`,
+    hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play now', web_app: { url: publicUrl } }]] } } : {});
+
+  // The profile picture, for players whose app did not hand one over. Null when it is private.
+  async function photo(userId) {
+    try {
+      const { photos } = await call('getUserProfilePhotos', { user_id: Number(userId), limit: 1 });
+      const size = photos?.[0]?.[Math.min(1, photos[0].length - 1)];
+      if (!size) return null;
+      const { file_path } = await call('getFile', { file_id: size.file_id });
+      const res = await fetch(`https://api.telegram.org/file/bot${botToken}/${file_path}`, { signal: AbortSignal.any([stopper.signal, AbortSignal.timeout(8000)]) });
+      return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+    } catch (e) {
+      log.error(safe(e.message));
+      return null;
+    }
+  }
+
+  return { handle, friendWaiting, receipt, welcome, gift, prepare, broadcast, say: reply, photo, status: () => ({ ...status }), start: () => void run(), stop: () => stopper.abort() };
 }

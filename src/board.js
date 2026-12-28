@@ -94,11 +94,26 @@ export class Board {
       } else p.img.remove();
     }
     for (const [sq, p] of this.pieces) if (p.img !== this.dragging?.img) this.place(p.img, sq);
+    if (animate && last && (last.from !== this.last?.from || last.to !== this.last?.to)) this.trail(last);
     this.last = last;
     this.check = check;
     if (this.selected && !this.canMoveFrom(this.selected)) this.selected = null;
     this.paint();
     this.drawArrow(arrow);
+  }
+
+  // A streak of gold dust follows the piece that just moved.
+  trail({ from, to }) {
+    const [x1, y1] = this.xy(from);
+    const [x2, y2] = this.xy(to);
+    const el = document.createElement('u');
+    el.className = 'trail';
+    el.style.left = `${(x1 + 0.5) * 12.5}%`;
+    el.style.top = `${(y1 + 0.5) * 12.5}%`;
+    el.style.width = `${Math.hypot(x2 - x1, y2 - y1) * 12.5}%`;
+    el.style.rotate = `${Math.atan2(y2 - y1, x2 - x1)}rad`;
+    this.el.append(el);
+    setTimeout(() => el.remove(), 600);
   }
 
   // Swaps artwork after the piece set changes.

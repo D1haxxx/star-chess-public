@@ -11,6 +11,10 @@ export const TIME_CONTROLS = {
 export const START_CRYSTALS = 100;
 
 // `step` is how much more each half-move holds than the one before, in quarter stars.
+// What the creator of an open game may choose each half-move to add, in quarter stars: 0.10 to 10 stars.
+export const STEPS = [0.4, 1, 2, 4, 8, 20, 40]; // the buttons
+export const stepOf = (stars) => (typeof stars === 'number' && stars >= 0.1 && stars <= 10 && cents(stars) === stars ? stars * 4 : null);
+
 export function createGame(tc = '5+0', step = 1) {
   if (!Object.hasOwn(TIME_CONTROLS, tc)) tc = '5+0';
   const { base } = TIME_CONTROLS[tc];
@@ -24,10 +28,11 @@ export function replay(moves) {
 }
 
 export const turnOf = (game) => (game.moves.length % 2 ? 'b' : 'w');
-// Star amounts inside a game are counted in quarter stars, so nothing is ever rounded away:
-// each half-move adds 0.25 more to the pot than the one before.
+// Inside a game, stars are counted in quarter stars (a step of 0.10 stars is 0.4 of them).
+// Each half-move adds `step` more to the pot than the one before.
 export const moveCost = (game) => (game.moves.length + 1) * (game.step ?? 1);
-export const starsOf = (quarters) => quarters / 4;
+export const cents = (stars) => Math.round(stars * 100) / 100; // balances never drift past two decimals
+export const starsOf = (quarters) => cents(quarters / 4);
 
 export function remaining(game, color, now) {
   const running = !game.result && game.turnStartedAt != null && turnOf(game) === color;
@@ -105,60 +110,53 @@ export function toPgn(game, white = 'White', black = 'Black') {
   return chess.pgn();
 }
 
-// The game's share in whole stars: rounded to the nearest (halves go up), at least 1, never more than what is there.
-export const cutOf = (quarters, percent) =>
-  quarters > 0 && percent > 0 ? Math.min(Math.floor(quarters / 4), Math.max(1, Math.round((quarters * percent) / 400))) : 0;
+// The game's share in stars: the percentage, to the nearest 0.01, and at least `minimum` when there is a winner.
+export const cutOf = (quarters, percent) => (quarters > 0 && percent > 0 ? cents((quarters * percent) / 400) : 0);
 
 // Who gets what when a game ends. `stakes` are each side's quarter stars in the pot.
-// The winner takes the pot less the cut, a draw returns each stake less its cut, an aborted game returns everything.
-export function settlePot(game, stakes, percent) {
+// The winner takes the pot less the cut, a draw returns each stake less its percentage, an aborted game returns everything.
+// The demo cash out keeps a fee, rounded to hundredths like the game's cut. Play stars only.
+export const cashOf = (amount, percent) => {
+  const fee = cents((amount * percent) / 100);
+  return { amount, fee, net: cents(amount - fee) };
+};
+
+export function settlePot(game, stakes, percent, minimum = 0) {
   const delta = { w: 0, b: 0 };
   const pot = starsOf(stakes.w + stakes.b);
   const r = game.result;
   if (!r || r.reason === 'aborted') return { pot, cut: 0, delta };
   if (r.winner) {
     const loser = r.winner === 'w' ? 'b' : 'w';
+    const lost = starsOf(stakes[loser]);
     // Capped by the loser's stake, so winning never costs the winner stars.
-    const cut = Math.min(cutOf(stakes.w + stakes.b, percent), Math.floor(starsOf(stakes[loser])));
-    delta[loser] = -starsOf(stakes[loser]);
-    delta[r.winner] = starsOf(stakes[loser]) - cut;
+    const cut = percent > 0 ? Math.min(Math.max(minimum, cutOf(stakes.w + stakes.b, percent)), lost) : 0;
+    delta[loser] = -lost || 0;
+    delta[r.winner] = cents(lost - cut);
     return { pot, cut, delta };
   }
   let cut = 0;
   for (const color of ['w', 'b']) {
     const own = cutOf(stakes[color], percent);
     delta[color] = -own || 0;
-    cut += own;
+    cut = cents(cut + own);
   }
   return { pot, cut, delta };
 }
 
 // What a player can lose: never more than they have. Unlimited players put in the full amount.
-export const stakeOf = (quarters, balance, unlimited) => (unlimited ? quarters : Math.min(quarters, Math.max(0, Math.floor(balance * 4))));
+export const stakeOf = (quarters, balance, unlimited) => (unlimited ? quarters : Math.min(quarters, Math.max(0, balance * 4)));
 
-// A player who cannot cover their next move has a minute to top up. Their clock stops for it,
-// but only a few times per game, so it cannot be used to stall.
+// A player who cannot cover their next move has up to a minute to top up.
+// Their game clock keeps running, so running short never buys thinking time.
 export const SHORT_MS = 60_000;
-export const MAX_PAUSES = 3;
-export const needStars = (game, balance) => Math.max(0, starsOf(game.reserved[turnOf(game)] + moveCost(game)) - balance);
+export const needStars = (game, balance) => Math.max(0, cents(starsOf(game.reserved[turnOf(game)] + moveCost(game)) - balance));
 
 export function checkStars(game, balance, now) {
   if (game.result) return;
-  const color = turnOf(game);
   const short = needStars(game, balance) > 0;
-  if (short && !game.short) {
-    game.pauses ??= { w: 0, b: 0 };
-    const paused = game.pauses[color] < MAX_PAUSES;
-    if (paused) {
-      game.pauses[color]++;
-      game.clocks[color] = remaining(game, color, now);
-      game.turnStartedAt = null;
-    }
-    game.short = { color, until: now + SHORT_MS, paused };
-  } else if (!short && game.short) {
-    if (game.short.paused && game.moves.length >= 2) game.turnStartedAt = now;
-    game.short = null;
-  }
+  if (short && !game.short) game.short = { color: turnOf(game), until: now + SHORT_MS };
+  else if (!short) game.short = null;
 }
 
 export function checkShort(game, now) {

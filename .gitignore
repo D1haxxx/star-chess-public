@@ -3,3 +3,7 @@ dist/
 data/
 public/engine/
 .env
+.env.*
+!.env.example
+*.sqlite*
+*.db*

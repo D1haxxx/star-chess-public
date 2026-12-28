@@ -10,7 +10,7 @@ export class Net {
   }
 
   connect() {
-    if (!this.available || this.replaced || (this.ws && this.ws.readyState < 2)) return;
+    if (!this.available || this.replaced || this.blocked || (this.ws && this.ws.readyState < 2)) return;
     clearTimeout(this.timer);
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     this.ws = ws;
@@ -29,7 +29,7 @@ export class Net {
       if (this.ws !== ws) return;
       this.online = false;
       this.onStatus();
-      if (this.replaced) return;
+      if (this.replaced || this.blocked) return;
       this.timer = setTimeout(() => this.connect(), this.delay);
       this.delay = Math.min(this.delay * 2, 5000);
     };

@@ -1,10 +1,6 @@
+.git
+.env
+.env.*
 node_modules
 dist
 data
-public
-artwork
-test
-*.html
-!index.html
-__pycache__
-.env

@@ -1,0 +1,36 @@
+# Star Chess on Coolify. School project: play money only, no payments.
+# Coolify's own proxy handles the web address and HTTPS, so no ports are opened here.
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "8787"
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:?}
+      OWNER_ID: ${OWNER_ID:-}
+      OWNER_USERNAME: ${OWNER_USERNAME:-D1haxxx}
+      # "on" limits the game to the owner and ALLOWED_IDS (Telegram IDs, separated by commas).
+      PRIVATE: ${PRIVATE:-}
+      ALLOWED_IDS: ${ALLOWED_IDS:-}
+      # How many welcome checks there are, and how many play stars each. Off until you switch them on.
+      WELCOME_PLAYERS: ${WELCOME_PLAYERS:-5}
+      WELCOME_STARS: ${WELCOME_STARS:-5}
+      # The fee on the demo cash out, in percent. Play stars only.
+      CASH_FEE_PERCENT: ${CASH_FEE_PERCENT:-5}
+      ELO_TEST: ${ELO_TEST:-on}
+      # The least the game keeps from a game with a winner, in play stars (or CUT_PERCENT of the pot if that is more).
+      MIN_CUT: ${MIN_CUT:-5}
+      PUBLIC_URL: ${PUBLIC_URL:-https://chess.d1ha.com}
+      DATA_DIR: /data
+      TRUST_PROXY: '1'
+    volumes:
+      - game-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+volumes:
+  game-data:

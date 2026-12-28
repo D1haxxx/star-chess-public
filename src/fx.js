@@ -48,8 +48,11 @@ function loop(last) {
       ctx.globalAlpha = Math.min(1, p.life * 2);
       ctx.translate(p.x, p.y);
       ctx.rotate(p.a);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      if (p.img) ctx.drawImage(p.img, -p.w / 2, -p.w / 2, p.w, p.w);
+      else {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      }
       ctx.restore();
     }
     raf = parts.length ? requestAnimationFrame(loop(t)) : 0;
@@ -84,5 +87,12 @@ export function burst(x, y, size, colors) {
 }
 
 export function confetti() {
-  emit(Array.from({ length: 160 }, () => ({ x: rand(0, innerWidth), y: rand(-innerHeight * 0.5, -10), vx: rand(-60, 60), vy: rand(80, 260), g: 160, a: rand(0, 6), spin: rand(-8, 8), w: rand(5, 9), h: rand(8, 14), life: rand(1.8, 3), color: ['#3b6ef6', '#5fe1ea', '#f2c14e', '#eef0f3', '#3ecf8e'][Math.floor(Math.random() * 5)] })));
+  emit(Array.from({ length: 160 }, () => ({ x: rand(0, innerWidth), y: rand(-innerHeight * 0.5, -10), vx: rand(-60, 60), vy: rand(80, 260), g: 160, a: rand(0, 6), spin: rand(-8, 8), w: rand(5, 9), h: rand(8, 14), life: rand(1.8, 3), color: ['#ff5a52', '#ffd34d', '#4fd07a', '#ffffff', '#52b4ff'][Math.floor(Math.random() * 5)] })));
+}
+
+// Painted stars tumbling down the screen for a win.
+export function starRain(src) {
+  const img = new Image();
+  img.src = src;
+  img.onload = () => emit(Array.from({ length: 30 }, () => ({ img, x: rand(0, innerWidth), y: rand(-innerHeight * 0.7, -20), vx: rand(-20, 20), vy: rand(120, 260), g: 90, a: rand(0, 6), spin: rand(-3, 3), w: rand(16, 34), h: 0, life: rand(2.2, 3.4) })));
 }

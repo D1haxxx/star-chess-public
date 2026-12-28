@@ -1,12 +1,3 @@
-// Piece sets drawn by their authors (see CREDITS.md); PNGs are made by scripts/pieces.mjs.
-const files = import.meta.glob('./pieces/*/*.png', { eager: true, query: '?url', import: 'default' });
-export const SETS = { celtic: 'Celtic', fantasy: 'Fantasy', cburnett: 'Classic', chessnut: 'Chessnut' };
-const sets = {};
-for (const [path, url] of Object.entries(files)) {
-  const [, , set, file] = path.split('/');
-  (sets[set] ??= {})[file.slice(0, 2)] = url;
-}
-// Pieces of the chosen set; updated in place when the player switches.
-export const PIECES = { ...sets.celtic };
-export const preview = (set, code) => sets[set][code];
-export const useSet = (set) => Object.assign(PIECES, sets[set] ?? sets.celtic);
+// RhosGFX chess pieces (CC0), painted with warm shading for this game.
+const files = import.meta.glob('./pieces/painted/*.webp', { eager: true, query: '?url', import: 'default' });
+export const PIECES = Object.fromEntries(Object.entries(files).map(([path, url]) => [path.split('/').at(-1).replace('.webp', ''), url]));
