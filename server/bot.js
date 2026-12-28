@@ -90,7 +90,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     if (command === '/start') onChat(m.from.id);
     if (!mayPlay(m.from?.id)) return reply(m.chat.id, `This game is private. Your Telegram ID is ${m.from?.id}.`);
     if (command === '/unlimited') return onSecret(m.from?.id);
-    if (command === '/terms') return reply(m.chat.id, `Crypto Chess rules\n\n${terms({ cut, minCut, step, cashFee }).join('\n\n')}`);
+    if (command === '/terms') return reply(m.chat.id, `Crypto Chess rules\n\n${terms({ cut, minCut, step, cashFee }).join('\n\n')}${hasGame ? `\n\nLicenses: ${new URL('/licenses', publicUrl).href}` : ''}`);
     if (command === '/start') {
       const gift = m.text.match(/^\/start(?:@\w+)? gift_([A-Za-z0-9_-]{8,24})$/)?.[1];
       const answer = gift && onGift(m.from?.id, gift);

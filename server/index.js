@@ -1,6 +1,6 @@
 import { TIME_CONTROLS } from '../shared/game.js';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { brotliCompress, constants, gzip } from 'node:zlib';
@@ -40,6 +40,8 @@ const packed = new Map(); // "encoding file" -> compressed bytes, made once
 
 const cleanName = (v) => (typeof v === 'string' ? v.replace(/[\p{C}<>]/gu, '').trim().slice(0, 20) : '');
 
+const licenses = readFileSync(new URL('./licenses.txt', import.meta.url));
+
 export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken = process.env.BOT_TOKEN, now,
   unlimited = process.env.UNLIMITED,
   ownerId = process.env.OWNER_ID,
@@ -63,6 +65,10 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
       path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     } catch {
       return res.writeHead(400).end();
+    }
+    if (path === '/licenses') {
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' });
+      return res.end(req.method === 'HEAD' ? undefined : licenses);
     }
     if (path === '/status' || path === '/status.json') {
       const state = bot ? bot.status() : { state: 'none', username: null };
