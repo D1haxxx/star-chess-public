@@ -1759,15 +1759,15 @@ function starsPage(el) {
     ${promoCard()}
     ${isOwner ? '<div class="xt-box">' : ''}${ownerTopUp(isOwner)}
     <h3 ${demoHidden(isOwner)}>Top up (demo, free)</h3>
-    <div class="packs" ${demoHidden(isOwner, 'top')}>${PACKS.map(([amount, name, art]) => `<button data-pack="${amount}"><img class="art" alt="" src="${art}">
+    <div class="packs" ${demoHidden(isOwner)}>${PACKS.map(([amount, name, art]) => `<button data-pack="${amount}"><img class="art" alt="" src="${art}">
       <strong>${amount.toLocaleString('en-US')}</strong><em>Free</em></button>`).join('')}</div>${isOwner ? '</div><div class="xt-box">' : ''}
     ${ownerCashOut(isOwner)}
     <h3 ${demoHidden(isOwner)}>Cash out (demo)</h3>
-    <div class="card cash" ${demoHidden(isOwner, 'out')}>
+    <div class="card cash" ${demoHidden(isOwner)}>
       <label class="field"><span>Whole play stars, up to ${most.toLocaleString('en-US')}</span><input type="text" inputmode="numeric" maxlength="9" data-amount value="${esc(typed)}" ${blocked ? 'disabled' : ''}></label>
       <button class="primary" data-cashout ${blocked || !most ? 'disabled' : ''}>Cash out</button>
       <span class="muted">${blocked ? 'Finish your game first.' : `Fee ${feeOf()}% · demo, nothing is paid out`}</span></div>${isOwner ? '</div>' : ''}
-    <div class="card"><div class="line"><span>Demo wallet</span><b>${ICON(starIcon)} ${total.toLocaleString('en-US')}</b></div>${history.length
+    <div class="card" ${demoHidden(isOwner)}><div class="line"><span>Demo wallet</span><b>${ICON(starIcon)} ${total.toLocaleString('en-US')}</b></div>${history.length
       ? history.map((h) => `<div class="line entry"><span><b>${esc(h.ref)}</b><span class="muted">${new Date(h.at).toLocaleDateString()} · fee ${(h.fee ?? 0).toLocaleString('en-US')}</span></span><b>${(h.net ?? h.amount).toLocaleString('en-US')}</b></div>`).join('')
       : ''}</div>`;
   el.querySelector('[data-promo]')?.addEventListener('submit', (e) => {
