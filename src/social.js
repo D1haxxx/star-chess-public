@@ -102,7 +102,7 @@ function invitedDialog(m) {
 
 function hostAway() {
   const d = app.openDialog('#modal', 'Almost there', `<div class="art-box wait">${scene('clock')}</div>
-    <p class="center">Your friend is not here yet. The game starts as soon as they open Star Chess. We told them.</p>
+    <p class="center">Your friend is not here yet. The game starts as soon as they open Crypto Chess. We told them.</p>
     <button class="primary big" data-ok>OK</button>`);
   d.querySelector('[data-ok]').onclick = () => d.close();
 }

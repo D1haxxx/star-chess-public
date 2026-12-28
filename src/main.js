@@ -37,6 +37,7 @@ import { terms, PLAY_MONEY } from '../shared/terms.js';
 import { PLACEMENT_GAMES, RANKS, standing, isPlacing, gamesPlayed, rankName } from '../shared/rank.js';
 import { initSocial, onSocial, myInvite, createFriend, friendPage, topPage, invitePage, socialCards, openPage, refreshDoors, askRematch, crownMark, ownerSocialCards, wireOwnerSocial, ownerAutoCard, wireOwnerAuto, lookAtLink } from './social.js';
 import { initTour, onTour, tourCard, tourPage, tourKey, askTour, ownerTourCard, wireOwnerTour, toursOn } from './tour.js';
+import { initOwnerTest, onOwnerTest, askOwnerTest, ownerTestCard, wireOwnerTest } from './ownertest.js'; // ownertest
 import { initElo, onElo, eloPage, offerElo } from './elotest.js';
 import { initTelegram, initData, backButton, haptic, shareToChat } from './telegram.js';
 
@@ -420,9 +421,9 @@ const ERRORS = {
   offer_gone: 'That game is gone. Pick another.',
   bad_stake: 'Choose from 0.10 to 10 stars a move.',
   draw_wait: 'You can offer a draw again in a few moves.',
-  telegram_only: 'Open Star Chess from your Telegram bot to show your name and photo and play online.',
+  telegram_only: 'Open Crypto Chess from your Telegram bot to show your name and photo and play online.',
   sign_in_failed: 'Telegram sign in failed: this game is connected to a different bot than the one you opened it from.',
-  session_expired: 'Your Telegram session has expired. Close Star Chess and open it again from the bot.',
+  session_expired: 'Your Telegram session has expired. Close Crypto Chess and open it again from the bot.',
   not_confirmed: 'Confirm that you are over 18 first.',
   too_many_accounts: 'Too many new accounts from this network. Try again in an hour.',
 };
@@ -596,6 +597,7 @@ let ownerSocial = null;
 function onMessage(msg) {
   if (onElo(msg)) return;
   if (onTour(msg)) return;
+  if (onOwnerTest(msg)) return; // ownertest
   if (onSocial(msg)) return;
   if (msg.type === 'welcome' || msg.type === 'profile') queueMicrotask(renderPage);
   if (msg.type === 'welcome') {
@@ -701,7 +703,7 @@ function onMessage(msg) {
   } else if (msg.type === 'cancelled') {
     searching = null;
   } else if (msg.type === 'replaced') {
-    notify('Star Chess was opened in another tab. Online play continues there.');
+    notify('Crypto Chess was opened in another tab. Online play continues there.');
   } else if (msg.type === 'error') {
     if (['telegram_only', 'session_expired', 'sign_in_failed', 'private'].includes(msg.code)) {
       net.blocked = msg.code;
@@ -927,7 +929,7 @@ function newYear(at = new Date()) {
   if (at.getMonth() === 0 && at.getDate() <= 7) return 0;
   return new Date(at.getFullYear() + 1, 0, 1) - at;
 }
-const greeting = () => (newYear() === 0 ? 'HAPPY NEW YEAR' : new Date().getMonth() === 11 ? (new Date().getDate() < 27 ? 'MERRY XMAS' : 'HAPPY HOLIDAYS') : 'STAR CHESS');
+const greeting = () => (newYear() === 0 ? 'HAPPY NEW YEAR' : new Date().getMonth() === 11 ? (new Date().getDate() < 27 ? 'MERRY XMAS' : 'HAPPY HOLIDAYS') : 'CRYPTO CHESS');
 function countdown() {
   const el = document.querySelector('[data-count]');
   if (!el) return;
@@ -1636,6 +1638,7 @@ function showTab(name, onBoard = false) {
   renderPot();
   renderWallet();
   if (name === 'profile' && isOwner) net.send({ type: 'owner' });
+  if (name === 'stars' && isOwner) askOwnerTest(); // ownertest
   if (name === 'profile') refreshDoors();
   renderPage();
   renderNotice();
@@ -1752,6 +1755,7 @@ function starsPage(el) {
   el.innerHTML = `<h2>Stars</h2>
     <p class="school">${PLAY_MONEY}</p>
     <div class="card hero">${scene('treasure')}<strong>${big(me ? online$() : wallet('w'))}</strong></div>
+    ${ownerTestCard(isOwner)}
     <div class="card">${rows.map(([k, v]) => `<div class="line"><span>${k}</span><b>${ICON(starIcon)} ${big(v)}</b></div>`).join('')}<div class="line"><span>In the pot now</span><b>${ICON(starIcon)} ${pot}</b></div></div>
     ${promoCard()}
     <h3>Top up (demo, free)</h3>
@@ -1770,6 +1774,7 @@ function starsPage(el) {
     const code = e.target.querySelector('input').value.trim();
     if (code) net.send({ type: 'promo', code });
   });
+  wireOwnerTest(el); // ownertest
   el.querySelector('[data-cashout]').onclick = () => {
     const input = el.querySelector('[data-amount]');
     const amount = Number(input.value.trim());
@@ -1907,8 +1912,8 @@ function ageGate(declined = false) {
     document.body.append(gate);
   }
   gate.innerHTML = declined
-    ? `<h2>18 and over only</h2><p>Star Chess is for adults, so you can’t play.</p><button data-back>Go back</button>`
-    : `<div class="gate-art">${backdrop('play')}${scene('hero')}</div><h2>Welcome to Star Chess</h2>
+    ? `<h2>18 and over only</h2><p>Crypto Chess is for adults, so you can’t play.</p><button data-back>Go back</button>`
+    : `<div class="gate-art">${backdrop('play')}${scene('hero')}</div><h2>Welcome to Crypto Chess</h2>
       <div class="gate-points"><span><img alt="" src="${PIECES.wN}">Chess with friends</span><span><img alt="" src="${starIcon}">Stars in the pot</span><span><img alt="" src="${giftArt}">Play money only</span></div>
       <h3>Before you play</h3><ul class="terms">${terms({ cut, step: starsOf(step) }).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
       <button class="primary big" data-yes autofocus>I’m over 18 and I accept</button><button data-no>Decline</button>`;
@@ -2063,6 +2068,7 @@ initElo({
   accepted: () => load('rules2', false),
   busy: () => table,
 });
+initOwnerTest({ net, openDialog, notify, esc, rerender: () => tab === 'stars' && renderPage() }); // ownertest
 initTour({
   net, esc, face, ICON, starIcon, big, notify, showTab,
   tab: () => tab,

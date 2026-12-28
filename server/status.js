@@ -21,9 +21,9 @@ const SIGN_IN = {
 export function statusPage({ bot, gameUrl, signIn, isPrivate, ownerSet }) {
   const [title, help] = BOT[bot.state];
   const name = bot.username ? `@${bot.username}` : '';
-  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Star Chess status</title>
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Crypto Chess status</title>
 <style>body{margin:0;padding:24px;background:#3a1d0b;color:#ffe9c4;font:700 16px/1.45 system-ui,sans-serif}main{max-width:520px;margin:0 auto}h1{font-size:20px}section{background:#1d0c04;border-radius:14px;padding:14px 16px;margin:12px 0}b{font-size:20px;display:block;color:${bot.state === 'connected' ? '#8fd66b' : '#ffd75a'}}a{color:#ffd75a}</style>
-<main><h1>Star Chess status</h1>
+<main><h1>Crypto Chess status</h1>
 <section><b>${esc(title)}${bot.state === 'connected' ? ` as ${esc(name)}` : ''}</b>${esc(help)}${bot.state === 'connected' ? `<a href="https://t.me/${esc(bot.username)}">Open ${esc(name)} in Telegram</a> and press Play.` : ''}</section>
 <section>${gameUrl.startsWith('https://') ? `The bot’s Play button opens <a href="${esc(gameUrl)}">${esc(gameUrl)}</a>.` : 'PUBLIC_URL is not an https address, so the bot has no Play button.'}</section>
 <section>${esc(SIGN_IN[signIn])}</section>

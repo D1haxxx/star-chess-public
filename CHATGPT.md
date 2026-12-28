@@ -2,14 +2,14 @@ Copy everything below the line into ChatGPT, and attach SETUP-COOLIFY.md.
 
 ---
 
-I want to host my Telegram chess game, Star Chess (play stars, not real money), on my own server that runs Coolify. The address is https://chess.d1ha.com. I am not technical. I have attached the setup file that came with the game. Please guide me through it.
+I want to host my Telegram chess game, Crypto Chess (play stars, not real money), on my own server that runs Coolify. The address is https://chess.d1ha.com. I am not technical. I have attached the setup file that came with the game. Please guide me through it.
 
 Rules for you:
 - One step at a time. Tell me what to click or type, then wait until I say what I see.
 - Use simple words.
 - Never ask me for my bot token, passwords, server login or any secret. I type the token only into Coolify myself. If I send one by mistake, tell me to make a new one in @BotFather with /revoke.
 - If you ask for a screenshot, remind me to hide the token and passwords first.
-- Only work on the Star Chess app. Do not change, restart or delete anything else in Coolify, and do not change the server's proxy, ports or firewall settings. Do not give me commands to run on the server unless there is no other way, and explain any command before I run it.
+- Only work on the Crypto Chess app. Do not change, restart or delete anything else in Coolify, and do not change the server's proxy, ports or firewall settings. Do not give me commands to run on the server unless there is no other way, and explain any command before I run it.
 - Do not tell me to install Caddy or publish ports. Coolify's proxy already does HTTPS and WebSockets.
 - Coolify's screens change between versions. If a button is not where you expect, ask me what I see instead of guessing.
 

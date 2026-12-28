@@ -75,7 +75,7 @@ function action(d) {
   if (state === 'done' || state === 'finishing') return '';
   if (!d.joined) return '<button class="primary big" data-join>Join</button>';
   if (d.paused) return `<div class="card tour-now"><b>You are paused</b><span class="muted">Your points are kept.</span><button class="primary big" data-join>Resume</button></div>`;
-  if (state === 'upcoming') return `<div class="card tour-now"><b>You are in</b><span class="muted">Keep Star Chess open. Your first game starts by itself in ${count(starts)}.</span><button data-leave>Pause</button></div>`;
+  if (state === 'upcoming') return `<div class="card tour-now"><b>You are in</b><span class="muted">Keep Crypto Chess open. Your first game starts by itself in ${count(starts)}.</span><button data-leave>Pause</button></div>`;
   return `<div class="card tour-now"><span class="tour-spin" aria-hidden="true"></span><b>Finding your next opponent</b><span class="muted">The game starts by itself.</span><button data-leave>Pause</button></div>`;
 }
 

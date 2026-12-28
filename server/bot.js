@@ -1,12 +1,12 @@
 // The Telegram bot. It sets itself up from the token alone: Play button, commands, description.
-// It takes no payments, apart from the owner's temporary tests in paytest.js and tontest.js.
+// It takes no payments, apart from the owner's temporary test in paytest.js.
 import { terms } from '../shared/terms.js';
 import { describe } from './promos.js';
 import { caption, receiptPng, checkCaption, checkPng, giftPng } from './receipt.js';
 
 const DESCRIPTION = 'Play chess with play stars. They are not real money.';
 
-export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, onMute = () => {}, payTest = null, /* paytest */ tonTest = null, /* tontest */ cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
+export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, onMute = () => {}, payTest = null, /* paytest */ cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
   const base = `https://api.telegram.org/bot${botToken}/`;
   const stopper = new AbortController();
   const hasGame = publicUrl.startsWith('https://');
@@ -57,12 +57,10 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     if (answer) return reply(message.chat.id, answer);
   }
 
-  const tonTesting = tonTest?.({ call, reply }); // tontest
   const testing = payTest?.({ call, reply }); // paytest
 
   async function handle(update) {
     if (await testing?.update(update)) return; // paytest
-    if (await tonTesting?.update(update)) return; // tontest
     const { message: m, callback_query: pressed } = update;
     if (pressed) return press(pressed);
     if (m?.chat?.type !== 'private') return;
@@ -92,7 +90,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     if (command === '/start') onChat(m.from.id);
     if (!mayPlay(m.from?.id)) return reply(m.chat.id, `This game is private. Your Telegram ID is ${m.from?.id}.`);
     if (command === '/unlimited') return onSecret(m.from?.id);
-    if (command === '/terms') return reply(m.chat.id, `Star Chess rules\n\n${terms({ cut, minCut, step, cashFee }).join('\n\n')}`);
+    if (command === '/terms') return reply(m.chat.id, `Crypto Chess rules\n\n${terms({ cut, minCut, step, cashFee }).join('\n\n')}`);
     if (command === '/start') {
       const gift = m.text.match(/^\/start(?:@\w+)? gift_([A-Za-z0-9_-]{8,24})$/)?.[1];
       const answer = gift && onGift(m.from?.id, gift);
@@ -123,7 +121,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
         return onStart(m.from);
       }
       const button = hasGame && { reply_markup: { inline_keyboard: [[{ text: 'Play', style: 'success', web_app: { url: publicUrl } }]] } };
-      await reply(m.chat.id, 'Star Chess. Play chess with play stars. Send /terms for the rules.', button || {});
+      await reply(m.chat.id, 'Crypto Chess. Play chess with play stars. Send /terms for the rules.', button || {});
       return onStart(m.from);
     }
   }
@@ -135,9 +133,9 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     await call('deleteWebhook', {});
     const extras = [
       hasGame && ['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: publicUrl } } }],
-      ['setMyCommands', { commands: [{ command: 'start', description: 'Play Star Chess' }, { command: 'terms', description: 'Read the rules' }, { command: 'stop', description: 'Stop news messages' }] }],
+      ['setMyCommands', { commands: [{ command: 'start', description: 'Play Crypto Chess' }, { command: 'terms', description: 'Read the rules' }, { command: 'stop', description: 'Stop news messages' }] }],
       ['setMyShortDescription', { short_description: DESCRIPTION }],
-      ['setMyDescription', { description: `Star Chess. ${DESCRIPTION}` }], // the text on an empty chat
+      ['setMyDescription', { description: `Crypto Chess. ${DESCRIPTION}` }], // the text on an empty chat
     ];
     for (const [method, params] of extras.filter(Boolean)) {
       try {
@@ -309,7 +307,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
   }
 
   // Tells a creator that their friend is ready, so they can come back.
-  const friendWaiting = (chatId, name) => reply(chatId, `${name} is ready to play your game. Open Star Chess to start it.`,
+  const friendWaiting = (chatId, name) => reply(chatId, `${name} is ready to play your game. Open Crypto Chess to start it.`,
     hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play now', style: 'success', web_app: { url: publicUrl } }]] } } : {});
 
   // The profile picture, for players whose app did not hand one over. Null when it is private.
@@ -327,5 +325,5 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     }
   }
 
-  return { handle, preview, friendWaiting, receipt, welcome, gift, prepare, broadcast, say: reply, photo, status: () => ({ ...status }), start: () => void run(), stop: () => stopper.abort() };
+  return { pay: testing /* paytest */, handle, preview, friendWaiting, receipt, welcome, gift, prepare, broadcast, say: reply, photo, status: () => ({ ...status }), start: () => void run(), stop: () => stopper.abort() };
 }

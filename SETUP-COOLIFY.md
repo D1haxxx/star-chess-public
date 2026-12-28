@@ -1,4 +1,4 @@
-# Put Star Chess on your Coolify server
+# Put Crypto Chess on your Coolify server
 
 Play stars are not real money. Takes three places: GitHub, Coolify and Telegram.
 
@@ -29,7 +29,7 @@ You should see `docker-compose.yaml` on the first page of the repository, not in
 In Telegram, open **@BotFather**, send `/newbot` and follow the questions. Keep the token to yourself.
 
 ## 3. Add it in Coolify
-1. Open a project (a new one keeps Star Chess separate) and press **+ New** > **Public Repository**.
+1. Open a project (a new one keeps Crypto Chess separate) and press **+ New** > **Public Repository**.
 2. Paste the repository address and press **Check Repository**.
 3. Set **Build strategy** (older versions say **Build Pack**) to **Docker Compose**, then continue.
 4. Under **Environment Variables**, fill in `BOT_TOKEN`. Leave `OWNER_ID` empty for now.
@@ -82,7 +82,7 @@ That means: code WELCOME, 200 extra stars, on a top up of 1,000 or more, for 50 
 A player's first 5 online games move their Elo twice as fast. After that a rank shows beside their name: Pawn, Knight, Bishop, Rook, Queen or King.
 
 ## Open games
-On the home screen press **Create game**. Choose the time and how many play stars each move adds (0.10 to 10), then **Create game** again. It stays in the list while you keep Star Chess open. Anyone can join it from the **Open games** list, whatever their Elo. This is now the only way to start a game. A game already running when you update can still be finished.
+On the home screen press **Create game**. Choose the time and how many play stars each move adds (0.10 to 10), then **Create game** again. It stays in the list while you keep Crypto Chess open. Anyone can join it from the **Open games** list, whatever their Elo. This is now the only way to start a game. A game already running when you update can still be finished.
 
 From a game with a winner the game keeps 5% of the pot or 5 play stars, whichever is more, but never more than the loser put in, so winning never costs stars. A draw keeps 5% of each player's own stars. To change the 5 stars, set `MIN_CUT` in Coolify.
 

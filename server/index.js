@@ -21,7 +21,7 @@ import { readyPosts } from './posts.js';
 import { Auto } from './auto.js';
 import { EloTest } from './elotest.js';
 import { payTest } from './paytest.js'; // paytest
-import { tonTest } from './tontest.js'; // tontest
+import { ownerTest } from './ownertest.js'; // ownertest
 import { Gifts, ownerMessages, banner, giftText, validCheck, sendReport, NOBODY } from './gifts.js';
 import { giftPng } from './receipt.js';
 import { Promos, promoCommand, cleanCode } from './promos.js';
@@ -267,7 +267,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     const name = bot?.status().username;
     const link = name ? `https://t.me/${name}?start=ref_${code}` : null;
     const gift = view.on ? ` We each get ${view.stars} play stars after your first game.` : '';
-    const text = `Play chess with me at Star Chess.${gift}`;
+    const text = `Play chess with me at Crypto Chess.${gift}`;
     return { ...view, link, share: link && `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}` };
   };
   const friendLink = (code) => {
@@ -278,7 +278,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   const inviteState = (invite) => {
     if (!invite) return null;
     const link = friendLink(invite.code);
-    const text = `Play me at Star Chess: ${invite.stars} play stars a move.`;
+    const text = `Play me at Crypto Chess: ${invite.stars} play stars a move.`;
     return { code: invite.code, tc: invite.tc, stars: invite.stars, expires: invite.expires, link,
       share: link && `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`, waiting: !!invite.guest };
   };
@@ -305,14 +305,13 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
       if (!bot || !tg) return;
       bot.receipt(tg, { ...entry, name: store.player(id).name }).then((sent) => send(id, { type: 'receipt', sent, ref: entry.ref }));
     } });
-  // The bot only greets players and explains the rules. It handles no payments.
+  // The bot greets players and explains the rules. The only payment is the owner's temporary test.
   const bot = botToken
     ? createBot({
         botToken, publicUrl, cut, minCut, cashFee, step: Number(starStep), mayPlay,
         onSeen: claimOwner,
         onMute: (tgId, on) => drops.mute(tgId, on),
         payTest: (io) => payTest({ ...io, store, isOwner }), // paytest
-        tonTest: (io) => tonTest({ ...io, store, isOwner }), // tontest
         onButton: async (tgId, data) => (isOwner(tgId) ? messages.press(data) : undefined),
         onReferral: (tgId, code) => referrals.arrived(tgId, referrals.owner(code)),
         onFriend: (tgId, code) => {
@@ -347,6 +346,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
         },
       })
     : null;
+  const ownerTests = ownerTest({ store, bot }); // ownertest
 
   const wss = new WebSocketServer({
     server: http,
@@ -467,6 +467,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
         if (!tournaments && String(m.type).startsWith('tour')) return;
         // Online play needs the 18+ confirmation on record.
         if (['queue', 'open', 'take', 'invite_new', 'invite_accept', 'rematch', 'rematch_accept', 'tour_join'].includes(m.type) && !store.player(playerId).adult) return send(playerId, { type: 'error', code: 'not_confirmed' });
+        if (String(m.type).startsWith('test_')) { if (isOwner(tgId)) ownerTests(m, tgId).then((out) => out && send(playerId, out)).catch((e) => console.error(e.message)); return; } // ownertest
         switch (m.type) {
           case 'queue': return arena.join(playerId, m.tc);
           case 'open': return arena.open(playerId, m.tc, m.stars);
@@ -679,12 +680,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const host = process.env.HOST || '127.0.0.1';
   startServer({ port, host }).then(
     ({ close }) => {
-      console.log(`Star Chess is running at http://localhost:${port}  (Ctrl+C to stop)`);
+      console.log(`Crypto Chess is running at http://localhost:${port}  (Ctrl+C to stop)`);
       // Stop cleanly when the container is stopped or redeployed.
       for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => close().then(() => process.exit(0)));
     },
     (e) => {
-      console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. Is Star Chess already running?` : e);
+      console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. Is Crypto Chess already running?` : e);
       process.exit(1);
     },
   );
