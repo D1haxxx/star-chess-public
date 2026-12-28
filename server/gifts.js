@@ -69,6 +69,11 @@ export class Gifts {
     return Number.isSafeInteger(id) ? this.get(id) : null;
   }
 
+  // Offers a link-only check to every player who opens the game, when it is sent out after all.
+  post(id) {
+    this.db.prepare('UPDATE gifts SET posted=1 WHERE id=?').run(id);
+  }
+
   setFile(id, file) {
     this.db.prepare('UPDATE gifts SET file=? WHERE id=?').run(file, id);
   }
@@ -124,54 +129,101 @@ export const validCheck = ({ stars, people, hours }) =>
 
 export const INVITE = 'Go play! ♟\n\nOpen games are waiting. Pick your time and your stars a move.\n\nPlay stars only. They are not money.';
 
-// The owner's /gift, /announce and /invite commands. Nothing goes out to players until the command is repeated with "send".
-// "/gift link" posts nothing: the owner alone gets the picture and link, to share by hand.
-export function ownerMessages({ gifts, send, share }) {
+// What the owner is told once a message has gone out: how many got it, and why the others did not.
+export const NOBODY = 'Nobody got it: there are no players to send to yet. A player has to press Start in the bot first. Your own account is not counted.';
+export function sendReport({ sent, total, never = 0, blocked = 0, other = 0, error = null }, gift = false) {
+  const lines = [`Sent to ${sent} of ${total} players.`];
+  if (never) lines.push(`${never} never pressed Start in the bot, so Telegram does not let it write to them.`);
+  if (blocked) lines.push(`${blocked} blocked the bot or deleted their account.`);
+  if (other) lines.push(`${other} failed. Telegram said: ${error}`);
+  if (gift && sent < total) lines.push('Players who open the game still find the check there.');
+  return lines.join('\n');
+}
+
+// The owner's /gift, /announce and /invite commands. Under each preview are two buttons, "Send to all
+// players" and "Only give me the link"; typing the command again with "send" (or "/gift link") does
+// the same. Nothing goes to players until one of those.
+export function ownerMessages({ gifts, send, share, copy = async () => {}, count = () => gifts.audience().length }) {
   let draft = null;
   const whole = (v, max) => (/^\d+$/.test(v ?? '') && Number(v) >= 1 && Number(v) <= max ? Number(v) : null);
   const status = () => gifts.list().map((g) => `${g.stars} ⭐ for ${g.people}: ${g.claimed} taken, ${gifts.open(g) ? `open until ${until(g.ends)}` : 'closed'}`).join('\n') || 'No gift checks yet.';
-  const count = () => `${gifts.audience().length} players`;
-  return async (command, text) => {
+  const players = () => `${count()} player${count() === 1 ? '' : 's'}`;
+  const sendButton = (data) => ['Send to all players', data];
+  const choices = () => [sendButton(`send:${draft.id}`), ['Only give me the link', `link:${draft.id}`]];
+  const newDraft = (fields) => (draft = { ...fields, id: randomBytes(4).toString('hex') });
+  const announce = (message) => {
+    send(message);
+    return count() ? `Sending to ${players()}. I will tell you who got it.` : null; // send() explains an empty list
+  };
+  const postGift = (gift) => {
+    gifts.post(gift.id);
+    return announce({ kind: 'gift', gift, text: giftText(gift), button: 'Activate', query: `gift=${gift.code}` });
+  };
+
+  async function deliver() {
+    const d = draft;
+    draft = null;
+    if (d.kind === 'gift') {
+      const gift = gifts.create({ ...d, posted: true });
+      await share(gift);
+      return postGift(gift);
+    }
+    return announce({ kind: d.kind, text: d.text, button: 'Play', query: '' });
+  }
+
+  async function linkOnly() {
+    if (draft.kind !== 'gift') {
+      await copy({ kind: draft.kind, text: draft.text });
+      return { text: 'Forward that message, or copy its link, to anyone you like.', buttons: [sendButton(`send:${draft.id}`)] };
+    }
+    const gift = gifts.create(draft);
+    draft = null;
+    await share(gift);
+    return { text: 'Forward that message, or copy its link, to anyone you like.', buttons: [sendButton(`post:${gift.id}`)] };
+  }
+
+  const command = async (name, text) => {
     const args = text.split(/\s+/).filter(Boolean);
-    if (command === '/gift') {
+    if (name === '/gift') {
       if (args[0] === 'off') return gifts.stop() ? 'Stopped. Nobody else can take it.' : 'No gift check is open.';
       if (args[0] === 'link') {
-        const gift = draft?.kind === 'gift' ? gifts.create(draft) : gifts.list().find((g) => gifts.open(g));
+        if (draft?.kind === 'gift') return linkOnly();
+        const gift = gifts.list().find((g) => gifts.open(g));
         if (!gift) return 'First say what the check is, for example: /gift 5 100 24';
-        draft = null;
         await share(gift);
-        return 'Forward that message, or copy its link, to anyone you like.';
+        return { text: 'Forward that message, or copy its link, to anyone you like.', buttons: gift.posted ? [] : [sendButton(`post:${gift.id}`)] };
       }
       if (args[0] === 'send') {
-        if (draft?.kind !== 'gift') return 'First say what to send, for example: /gift 5 100 24';
-        const gift = gifts.create({ ...draft, posted: true });
-        draft = null;
-        await share(gift);
-        send({ kind: 'gift', gift, text: giftText(gift), button: 'Activate', query: `gift=${gift.code}` });
-        return `Sending to ${count()}. I will tell you when it is done.`;
+        if (draft?.kind === 'gift') return deliver();
+        const waiting = gifts.list().find((g) => gifts.open(g) && !g.posted); // made with "link", not sent yet
+        return waiting ? postGift(waiting) : 'First say what to send, for example: /gift 5 100 24';
       }
       const [stars, people, hours] = [whole(args[0], 1000), whole(args[1], 100_000), whole(args[2] ?? '24', 720)];
-      if (!stars || !people || !hours) return `${status()}\n\nTo make one: /gift stars players hours\nExample: /gift 5 100 24\nThen /gift link or /gift send.\nTo stop it: /gift off`;
-      draft = { kind: 'gift', stars, people, hours };
-      return `Preview:\n\n${giftText({ stars, people, ends: Date.now() + hours * 3_600_000 })}\n\nSend /gift link to get the picture and link to share yourself.\nSend /gift send to also post it to ${count()}.`;
+      if (!stars || !people || !hours) return `${status()}\n\nTo make one: /gift stars players hours\nExample: /gift 5 100 24\nThen press a button under the preview.\nTo stop it: /gift off`;
+      newDraft({ kind: 'gift', stars, people, hours });
+      return { text: `Preview:\n\n${giftText({ stars, people, ends: Date.now() + hours * 3_600_000 })}\n\nNothing is sent yet. There are ${players()} to send it to.`, buttons: choices() };
     }
-    if (command === '/invite') {
-      if (text === 'send') {
-        if (draft?.kind !== 'play') return 'First look at it: send /invite';
-        send({ kind: 'play', text: draft.text, button: 'Play', query: '' });
-        draft = null;
-        return `Sending to ${count()}. I will tell you when it is done.`;
-      }
-      draft = { kind: 'play', text: text ? text.slice(0, 900) : INVITE };
-      return `Preview:\n\n${draft.text}\n\nSend /invite send to post it with the picture and a Play button to ${count()}.`;
+    if (name === '/invite') {
+      if (text === 'send') return draft?.kind === 'play' ? deliver() : 'First look at it: send /invite';
+      newDraft({ kind: 'play', text: text ? text.slice(0, 900) : INVITE });
+      return { text: `Preview:\n\n${draft.text}\n\nNothing is sent yet. It goes with a picture and a Play button to ${players()}.`, buttons: choices() };
     }
-    if (text === 'send' && draft?.kind === 'news') {
-      send({ kind: 'news', text: draft.text, button: 'Play', query: '' });
-      draft = null;
-      return `Sending to ${count()}. I will tell you when it is done.`;
-    }
+    if (text === 'send' && draft?.kind === 'news') return deliver();
     if (!text || text === 'send') return 'Write the message after the command, for example:\n/announce Open games are here. Pick your stars and time.';
-    draft = { kind: 'news', text: text.slice(0, 900) };
-    return `Preview:\n\n${draft.text}\n\nSend /announce send to post it to ${count()}.`;
+    newDraft({ kind: 'news', text: text.slice(0, 900) });
+    return { text: `Preview:\n\n${draft.text}\n\nNothing is sent yet. It goes to ${players()}.`, buttons: choices() };
   };
+
+  // A button under one of those previews.
+  command.press = async (data) => {
+    const [what, id] = data.split(':');
+    if (what === 'post') {
+      const gift = gifts.byId(Number(id));
+      if (!gift || !gifts.open(gift)) return 'That check is closed.';
+      return gift.posted ? 'That check was already sent to players.' : postGift(gift);
+    }
+    if ((what !== 'send' && what !== 'link') || draft?.id !== id) return 'That preview is old. Send the command again.';
+    return what === 'send' ? deliver() : linkOnly();
+  };
+  return command;
 }

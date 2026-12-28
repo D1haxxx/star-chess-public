@@ -469,8 +469,8 @@ const giftOwnerCards = () => (!ownerGifts ? '' : `
       <label class="field"><span>How many players</span><input type="text" inputmode="numeric" maxlength="6" data-gi="people" value="${esc(giftForm.people)}"></label>
       <span class="muted">Open for</span>
       <div class="seg steps three">${chip('hours', '1', '1 hour')}${chip('hours', '24', '1 day')}${chip('hours', '168', '7 days')}</div>
-      <button class="primary">Get the link</button>
-      <button type="button" data-post>${giftForm.confirm ? `Press again to send to ${ownerGifts.players}` : `Send to players (${ownerGifts.players})`}</button></form>
+      <button type="button" class="primary" data-post>${giftForm.confirm ? `Press again to send to ${ownerGifts.players}` : `Send to all players (${ownerGifts.players})`}</button>
+      <button>Only give me the link</button></form>
     ${ownerGifts.list.map((g) => `<div class="card why"><b>${g.stars} stars for ${g.people.toLocaleString('en-US')}</b>
       <span>${g.claimed} taken. ${g.open ? `Open until ${new Date(g.ends).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.` : 'Closed.'}</span>
       ${g.open && g.link ? `<input type="text" readonly aria-label="Gift check link" value="${esc(g.link)}" data-link>
@@ -482,6 +482,7 @@ function wireGiftCards(el) {
   const make = (post) => {
     const whole = (v) => (/^\d+$/.test(v.trim()) ? Number(v) : -1);
     giftForm.confirm = false;
+    giftForm.sent = post;
     net.send({ type: 'gift_new', stars: whole(giftForm.other || giftForm.stars), people: whole(giftForm.people), hours: whole(giftForm.hours), post });
     document.activeElement?.blur();
   };
@@ -654,7 +655,7 @@ function onMessage(msg) {
     ownerActivity = msg.activity ?? null;
     ownerSummary = msg.summary ?? null;
     ownerSocial = { top: msg.top, referral: msg.referral };
-    if (msg.madeCheck) queueMicrotask(() => notify('Check made.', [['Send to a chat', () => net.send({ type: 'gift_share', id: msg.madeCheck })]]));
+    if (msg.madeCheck) queueMicrotask(() => notify(giftForm.sent ? 'The bot will message you who got it.' : 'Check made.', [['Send to a chat', () => net.send({ type: 'gift_share', id: msg.madeCheck })]]));
     if (msg.made) queueMicrotask(() => notify(`Code ${msg.made} created. Copy its link below.`));
     queueMicrotask(renderPage);
   } else if (msg.type === 'gift_share') {

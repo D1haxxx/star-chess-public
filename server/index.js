@@ -17,7 +17,7 @@ import { Daily } from './daily.js';
 import { Top } from './top.js';
 import { Referrals } from './referrals.js';
 import { EloTest } from './elotest.js';
-import { Gifts, ownerMessages, banner, giftText, validCheck } from './gifts.js';
+import { Gifts, ownerMessages, banner, giftText, validCheck, sendReport, NOBODY } from './gifts.js';
 import { giftPng } from './receipt.js';
 import { Promos, promoCommand, cleanCode } from './promos.js';
 
@@ -192,16 +192,20 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     return file;
   };
   const sendOut = ({ kind, gift: check, ...message }) => {
-      if (!bot) return;
-      const chats = reach();
-      const picture = check ? { bytes: giftPng(check), type: 'image/png', name: 'gift-check.png' } : banner(kind);
-      // The owner already has the gift check, with its link.
-      const everyone = check ? chats : [ownerNow(), ...chats].filter(Boolean);
-      bot.broadcast(everyone, { ...message, picture })
-        .then((sent) => bot.say(ownerNow(), `Sent to ${sent} of ${everyone.length}. The others have not pressed Start or blocked the bot.`))
-        .catch((e) => console.error(e.message));
+    if (!bot) return;
+    const chats = reach();
+    const picture = check ? { bytes: giftPng(check), type: 'image/png', name: 'gift-check.png' } : banner(kind);
+    // The owner gets a copy of news and invites too, but is not counted. A gift check they already have.
+    const own = () => (check || !ownerNow() ? null : bot.broadcast([ownerNow()], { ...message, picture }));
+    (async () => {
+      await own();
+      if (!chats.length) return bot.say(ownerNow(), NOBODY);
+      return bot.say(ownerNow(), sendReport(await bot.broadcast(chats, { ...message, picture }), !!check));
+    })().catch((e) => console.error(e.message));
   };
-  const messages = ownerMessages({ gifts: drops, share: shareCheck, send: sendOut });
+  // "Only give me the link": the same message to the owner alone, with the bot's link to forward.
+  const copyToOwner = ({ kind, text }) => bot?.broadcast([ownerNow()], { picture: banner(kind), text: `${text}\n\nhttps://t.me/${bot.status().username}`, button: 'Play', query: null });
+  const messages = ownerMessages({ gifts: drops, share: shareCheck, send: sendOut, copy: copyToOwner, count: () => reach().length });
   const daily = new Daily(store);
   const clock = now ?? Date.now;
   const top = new Top(store, clock());
@@ -257,6 +261,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     ? createBot({
         botToken, publicUrl, cut, minCut, cashFee, step: Number(starStep), mayPlay,
         onSeen: claimOwner,
+        onButton: async (tgId, data) => (isOwner(tgId) ? messages.press(data) : undefined),
         onReferral: (tgId, code) => referrals.arrived(tgId, referrals.owner(code)),
         onFriend: (tgId, code) => {
           const [host, invite] = arena.findInvite(code);

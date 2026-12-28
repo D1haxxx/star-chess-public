@@ -6,7 +6,7 @@ import { caption, receiptPng, checkCaption, checkPng, giftPng } from './receipt.
 
 const DESCRIPTION = 'Play chess for play stars. School project, play money.';
 
-export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
+export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
   const base = `https://api.telegram.org/bot${botToken}/`;
   const stopper = new AbortController();
   const hasGame = publicUrl.startsWith('https://');
@@ -34,7 +34,10 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     log.error(`Telegram: ${status.detail}`);
   }
 
-  async function reply(chatId, text, extra = {}) {
+  // An answer is text, or { text, buttons: [[label, data], ...] } with one button to a row.
+  async function reply(chatId, answer, extra = {}) {
+    const { text, buttons } = typeof answer === 'string' ? { text: answer } : answer;
+    if (buttons?.length) extra = { ...extra, reply_markup: { inline_keyboard: buttons.map(([label, data]) => [{ text: label, callback_data: data }]) } };
     try {
       await call('sendMessage', { chat_id: chatId, text, ...extra });
     } catch (e) {
@@ -42,7 +45,20 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     }
   }
 
-  async function handle({ message: m }) {
+  // A button under one of the owner's previews was pressed.
+  async function press({ id, from, data, message }) {
+    const quietly = (method, params) => call(method, params).catch((e) => log.error(safe(e.message)));
+    await quietly('answerCallbackQuery', { callback_query_id: id }); // stops the button spinning
+    if (message?.chat?.type !== 'private') return;
+    const answer = await onButton(from?.id, String(data ?? ''));
+    if (answer === undefined) return; // not the owner
+    // Used buttons go away, so a second press cannot send everything twice.
+    await quietly('editMessageReplyMarkup', { chat_id: message.chat.id, message_id: message.message_id, reply_markup: { inline_keyboard: [] } });
+    if (answer) return reply(message.chat.id, answer);
+  }
+
+  async function handle({ message: m, callback_query: pressed }) {
+    if (pressed) return press(pressed);
     if (m?.chat?.type !== 'private') return;
     onSeen(m.from);
     const command = m.text?.split(/[\s@]/)[0];
@@ -128,7 +144,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
           await setUp();
           ready = true;
         }
-        const updates = await call('getUpdates', { offset, timeout: wait, allowed_updates: ['message'] }, 40_000);
+        const updates = await call('getUpdates', { offset, timeout: wait, allowed_updates: ['message', 'callback_query'] }, 40_000);
         Object.assign(status, { state: 'connected', detail: null });
         wait = 30;
         for (const u of updates) {
@@ -221,17 +237,17 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     }
   }
 
-  // One message with a banner and one button, to everyone who can be reached. Resolves to how many got it.
+  // One message with a banner and one button, to everyone who can be reached. Resolves to how many got it, and why the others did not.
   async function broadcast(chats, { picture, text, button, query }) {
     let file = null; // Telegram's id for the picture, once it has been uploaded
-    let sent = 0;
+    const result = { sent: 0, total: chats.length, never: 0, blocked: 0, other: 0, error: null };
     for (const chatId of chats) {
       for (let attempt = 0; attempt < 2; attempt++) {
         const form = new FormData();
         form.set('chat_id', String(chatId));
         form.set('caption', text);
         form.set('photo', file ?? new Blob([picture.bytes], { type: picture.type }), ...(file ? [] : [picture.name]));
-        if (hasGame) {
+        if (hasGame && query !== null) {
           const url = new URL(publicUrl);
           url.search = query;
           form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: button, web_app: { url: url.href } }]] }));
@@ -239,17 +255,27 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
         try {
           const message = await call('sendPhoto', form, 20_000);
           file ??= message?.photo?.at(-1)?.file_id ?? null;
-          sent++;
+          result.sent++;
           break;
         } catch (e) {
-          if (stopper.signal.aborted) return sent;
-          if (e.code !== 429) break; // blocked the bot or never pressed Start
-          await pause((e.retryAfter ?? 1) * 1000);
+          if (stopper.signal.aborted) return result;
+          if (e.code === 429 && !attempt) {
+            await pause((e.retryAfter ?? 1) * 1000);
+            continue;
+          }
+          if (/blocked|deactivated/i.test(e.message)) result.blocked++;
+          else if (/initiate|chat not found/i.test(e.message)) result.never++;
+          else {
+            result.other++;
+            result.error = safe(e.message);
+            log.error(result.error);
+          }
+          break;
         }
       }
       await pause(50); // Telegram allows about thirty messages a second
     }
-    return sent;
+    return result;
   }
 
   // Tells a creator that their friend is ready, so they can come back.

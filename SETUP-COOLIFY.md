@@ -113,6 +113,7 @@ To send a check: on its card press **Send to a chat** and pick a person or group
 Nothing goes to players until you say `send`.
 
 The easy way: open the game from your bot as the owner, go to **Profile**, and use **New gift check**. Pick the stars (5, 10, 15, 25, 50, 100 or your own), players and time, then **Get the link**, or **Send to players** (press twice). Or type the commands:
+- **Buttons:** `/gift`, `/announce` and `/invite` show a preview with **Send to all players** and **Only give me the link**. Nothing goes out until you press one. Afterwards the bot says how many got it and why the others did not. A player has to press **Start** in the bot before it can write to them.
 - **Make a check:** `/gift 5 100 24` previews 5 play stars each, for the first 100 players, open for 24 hours.
 - **Share it yourself:** `/gift link` gives you the check as a picture with its link. Forward it or paste the link in any chat. Nothing is posted to your players.
 - **Post it:** `/gift send` also sends the check to your players, and gives you the picture and link.
