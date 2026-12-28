@@ -1813,3 +1813,16 @@ body.onboard .dock { display: none; }
   .page[data-page="elo"] > .elo-head, .elo-board { width: min(100%, calc(var(--vh) - 240px)); }
   .page[data-page="elo"] > .elo-head { padding-block: 8px; }
 }
+
+/* the player card in a narrow side column: the name and Elo come first */
+.me-card { container-type: inline-size; min-width: 0; }
+.me-card .face, .me-card .me-rank, .me-card .me-score { flex: none; }
+.me-card .me-about { flex: 1; min-width: 0; }
+.me-card .me-about small { display: flex; flex-wrap: wrap; column-gap: 8px; }
+.me-card .me-about small span { white-space: nowrap; }
+@container (max-width: 340px) { .me-card .me-rank { display: none; } .me-card .me-score { margin-left: 0; } }
+
+/* the rook logo: square tiles, so no round crop */
+.logo { border-radius: 10px; }
+/* the big rook carries its own contact shadow, right under the foot */
+.pic.pic-hero > span::after, .pic.pic-create > span::after { display: none; }

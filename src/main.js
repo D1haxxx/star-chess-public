@@ -895,7 +895,7 @@ function openCreate() {
 function meCard() {
   if (!me) return '';
   const level = climb(me.rating, gamesPlayed(me));
-  return `<button class="me-card" data-me>${face(me.name, me.photo)}<span class="me-about"><b>${esc(me.name)}</b><small>${esc(level.name)} · ${me.rating} Elo</small><i><u style="--to:${Math.min(1, level.share)}"></u></i></span>
+  return `<button class="me-card" data-me>${face(me.name, me.photo)}<span class="me-about"><b>${esc(me.name)}</b><small><span>${esc(level.name)}</span> <span>${me.rating} Elo</span></small><i><u style="--to:${Math.min(1, level.share)}"></u></i></span>
     <img class="me-rank" alt="" src="${rankArt(level.name)}"><span class="me-score"><b>${me.wins}</b><small>won</small></span></button>`;
 }
 const outcome = (h) => {
