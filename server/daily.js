@@ -1,13 +1,16 @@
 // The daily gift: a fixed, shown number of play stars once a day, growing over seven days in a row
 // and then starting again. Nothing is random and nothing is paid. Days are UTC, as for the day streak.
 import { MAX_CRYSTALS } from './arena.js';
+import { usd } from '../shared/money.js';
 
 export const DAILY = [5, 10, 15, 20, 25, 30, 50];
 const DAY = 86_400_000;
 export const validAmounts = (a) => Array.isArray(a) && a.length === 7 && a.every((n) => Number.isInteger(n) && n >= 1 && n <= 1000);
 
 export class Daily {
-  constructor(store) {
+  // closed: gifts are switched off for the whole game, whatever the owner had set.
+  constructor(store, { closed = false } = {}) {
+    this.closed = closed;
     this.store = store;
     this.db = store.db;
     this.db.exec('CREATE TABLE IF NOT EXISTS daily (player_id TEXT PRIMARY KEY, day INTEGER NOT NULL, run INTEGER NOT NULL)');
@@ -16,7 +19,7 @@ export class Daily {
   // What the owner has set.
   settings() {
     const saved = this.store.setting('daily_amounts');
-    return { on: this.store.setting('daily') !== 'off', amounts: saved ? JSON.parse(saved) : DAILY };
+    return { on: !this.closed && this.store.setting('daily') !== 'off', amounts: saved ? JSON.parse(saved) : DAILY };
   }
 
   set({ on, amounts }) {
@@ -64,6 +67,6 @@ export class Daily {
       this.set({ amounts });
     }
     const { on, amounts } = this.settings();
-    return `The daily gift is ${on ? 'on' : 'off'}. Days 1 to 7: ${amounts.join(', ')} play stars.\nChange with /daily and seven numbers, or /daily off, /daily on.`;
+    return `The daily gift is ${on ? 'on' : 'off'}. Days 1 to 7: ${amounts.map(usd).join(', ')} play money.\nChange with /daily and seven numbers, or /daily off, /daily on.`;
   }
 }

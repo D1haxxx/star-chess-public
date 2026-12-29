@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { fromResult } from '../shared/odds.js';
 import { K, PLACEMENT_K, isPlacing, gamesPlayed } from '../shared/rank.js';
 import { replay, TIME_CONTROLS, createGame, applyMove, checkFlag, finish, turnOf, remaining, settlePot, stakeOf, cashOf, needStars, checkStars, checkShort, SHORT_MS, stepOf } from '../shared/game.js';
+import { MIN_STAKE } from '../shared/money.js';
 
 export const MAX_RATING_GAP = 100;
 export const TOPUP = 500;
@@ -123,7 +124,7 @@ export class Arena {
     const to = g.white === playerId ? g.black : g.white;
     if (!this.isOnline(to) || this.activeGame(to)) return this.send(playerId, { type: 'rematch_gone', gameId });
     const me = this.store.player(playerId);
-    if (!me.unlimited && me.crystals < 1) return this.error(playerId, 'need_star');
+    if (!me.unlimited && me.crystals < MIN_STAKE) return this.error(playerId, 'need_star');
     const r = { from: playerId, to, white: g.black, tc: g.game.tc, step: g.game.step ?? 1, expires: this.now() + REMATCH_MS };
     this.rematches.set(gameId, r);
     const offer = { gameId, tc: r.tc, stars: r.step / 4, expires: r.expires };
@@ -138,7 +139,7 @@ export class Arena {
     }
     for (const id of [playerId, r.from]) {
       const p = this.store.player(id);
-      if (!p.unlimited && p.crystals < 1) {
+      if (!p.unlimited && p.crystals < MIN_STAKE) {
         this.endRematch(gameId, r.from, 'rematch_declined');
         return this.error(playerId, id === playerId ? 'need_star' : 'offer_gone');
       }
@@ -180,7 +181,7 @@ export class Arena {
     if (step == null) return this.error(playerId, 'bad_stake');
     if (this.activeGame(playerId)) return this.broadcast(this.activeGame(playerId));
     const me = this.store.player(playerId);
-    if (!me.unlimited && me.crystals < 1) return this.error(playerId, 'need_star');
+    if (!me.unlimited && me.crystals < MIN_STAKE) return this.error(playerId, 'need_star');
     const invite = { code: randomUUID().replaceAll('-', '').slice(0, 16), tc, stars, step, expires: this.now() + INVITE_MS, guest: null };
     this.invites.set(playerId, invite); // a new link replaces the old one
     return invite;
@@ -204,9 +205,9 @@ export class Arena {
     const [host, invite] = this.findInvite(code);
     if (!invite || host === playerId || (invite.guest && invite.guest !== playerId)) return this.error(playerId, 'invite_gone');
     const me = this.store.player(playerId);
-    if (!me.unlimited && me.crystals < 1) return this.error(playerId, 'need_star');
+    if (!me.unlimited && me.crystals < MIN_STAKE) return this.error(playerId, 'need_star');
     const them = this.store.player(host);
-    if (!them.unlimited && them.crystals < 1) {
+    if (!them.unlimited && them.crystals < MIN_STAKE) {
       this.invites.delete(host);
       return this.error(playerId, 'invite_gone');
     }
@@ -235,8 +236,8 @@ export class Arena {
     if (this.activeGame(playerId)) return this.broadcast(this.activeGame(playerId));
     this.leaveQueue(playerId);
     const me = this.store.player(playerId);
-    // It takes a star to sit down.
-    if (!me.unlimited && me.crystals < 1) return this.error(playerId, 'need_star');
+    // It takes a cent to sit down.
+    if (!me.unlimited && me.crystals < MIN_STAKE) return this.error(playerId, 'need_star');
     // Longest-waiting opponent within the rating window.
     const i = this.queue.findIndex((q) => q.tc === tc && Math.abs(q.rating - me.rating) <= MAX_RATING_GAP);
     if (i < 0) {
@@ -261,7 +262,7 @@ export class Arena {
     if (this.activeGame(playerId)) return this.broadcast(this.activeGame(playerId));
     this.leaveQueue(playerId);
     const me = this.store.player(playerId);
-    if (!me.unlimited && me.crystals < 1) return this.error(playerId, 'need_star');
+    if (!me.unlimited && me.crystals < MIN_STAKE) return this.error(playerId, 'need_star');
     this.offers.set(playerId, { id: randomUUID(), tc, stars, step, at: this.now() });
     this.send(playerId, { type: 'opened', tc, stars });
     this.onLobby();
@@ -274,9 +275,9 @@ export class Arena {
     if (!offer) return this.error(playerId, 'offer_gone');
     if (host === playerId) return;
     const me = this.store.player(playerId);
-    if (!me.unlimited && me.crystals < 1) return this.error(playerId, 'need_star');
+    if (!me.unlimited && me.crystals < MIN_STAKE) return this.error(playerId, 'need_star');
     const them = this.store.player(host);
-    if (!them.unlimited && them.crystals < 1) { // the creator can no longer play it
+    if (!them.unlimited && them.crystals < MIN_STAKE) { // the creator can no longer play it
       this.leaveQueue(host);
       this.send(host, { type: 'cancelled' });
       return this.error(playerId, 'offer_gone');
@@ -440,11 +441,11 @@ export class Arena {
     this.broadcast(g);
   }
 
-  // Demo cash out: moves whole play stars into the demo wallet. Nothing is paid anywhere.
+  // Demo cash out: moves play money into the demo wallet, in whole cents. Nothing is paid anywhere.
   cashout(playerId, amount) {
     if (this.activeGame(playerId)) return this.error(playerId, 'cashout_in_game');
     const { crystals } = this.store.player(playerId);
-    if (!Number.isInteger(amount) || amount < 1 || amount > crystals) return this.error(playerId, 'cashout_amount');
+    if (typeof amount !== 'number' || !(amount >= MIN_STAKE) || Math.round(amount * 10) / 10 !== amount || amount > crystals) return this.error(playerId, 'cashout_amount');
     // Waiting for a game, either way, ends: the stars it would be played with are leaving.
     if (this.offers.has(playerId) || this.queue.some((q) => q.id === playerId)) {
       this.leaveQueue(playerId);

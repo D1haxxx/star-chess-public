@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { MAX_CRYSTALS } from './arena.js';
 import { TIME_CONTROLS } from '../shared/game.js';
+import { usd, parseUsd } from '../shared/money.js';
 
 export const PRIZES = [200, 100, 50];
 export const NEEDED = 3; // players who have played a game, or no prizes are given
@@ -37,7 +38,7 @@ export class Tournaments {
     if (!whole(inMinutes, 0, 7 * 24 * 60)) return { error: 'The start is in 0 to 10080 minutes.' };
     if (!whole(minutes, 10, 180)) return { error: 'It lasts 10 to 180 minutes.' };
     if (!Object.hasOwn(TIME_CONTROLS, tc)) return { error: `The clock is one of ${Object.keys(TIME_CONTROLS).join(', ')}.` };
-    if (!Array.isArray(prizes) || !prizes.length || prizes.length > 10 || !prizes.every((n) => whole(n, 0, 10_000))) return { error: 'Give 1 to 10 prizes, each 0 to 10000 play stars.' };
+    if (!Array.isArray(prizes) || !prizes.length || prizes.length > 10 || !prizes.every((n) => whole(n, 0, 10_000))) return { error: 'Give 1 to 10 prizes, each from $0 to $1,000.' };
     const starts = this.now() + inMinutes * MIN;
     this.db.prepare('INSERT INTO tours (id,starts,ends,tc,prizes) VALUES (?,?,?,?,?)').run(randomUUID(), starts, starts + minutes * MIN, tc, JSON.stringify(prizes));
     return { tour: this.current() };
@@ -174,13 +175,13 @@ export class Tournaments {
   // The owner's /tournament command.
   command(text) {
     const args = text.trim().split(/[\s,]+/).filter(Boolean);
-    const help = 'To make one: /tournament start-in-minutes length-in-minutes clock [prizes]\nExample: /tournament 60 30 3+2 200 100 50\nTo stop it: /tournament cancel';
-    const line = (t) => `Tournament: starts ${new Date(t.starts).toISOString().slice(0, 16).replace('T', ' ')} UTC, lasts ${(t.ends - t.starts) / MIN} minutes, ${TIME_CONTROLS[t.tc].label}. Prizes: ${t.prizes.join(', ')} play stars. ${this.players(t.id).length} joined.`;
+    const help = 'To make one: /tournament start-in-minutes length-in-minutes clock [prizes]\nExample: /tournament 60 30 3+2 20 10 5\nTo stop it: /tournament cancel';
+    const line = (t) => `Tournament: starts ${new Date(t.starts).toISOString().slice(0, 16).replace('T', ' ')} UTC, lasts ${(t.ends - t.starts) / MIN} minutes, ${TIME_CONTROLS[t.tc].label}. Prizes: ${t.prizes.map(usd).join(', ')} play money. ${this.players(t.id).length} joined.`;
     if (args[0] === 'cancel') return this.cancel() ? 'Cancelled. No prizes are given.' : 'There is no tournament.';
     if (!args.length) return `${this.current() ? line(this.current()) : 'No tournament planned.'}\n\n${help}`;
     const number = (v) => (/^\d+$/.test(v ?? '') ? Number(v) : NaN);
     const [start, length, tc, ...prizes] = args;
-    const made = this.create({ inMinutes: number(start), minutes: number(length ?? '30'), tc: tc ?? '3+2', ...(prizes.length && { prizes: prizes.map(number) }) });
+    const made = this.create({ inMinutes: number(start), minutes: number(length ?? '30'), tc: tc ?? '3+2', ...(prizes.length && { prizes: prizes.map(parseUsd) }) });
     return made.error ? `${made.error}\n\n${help}` : `${line(made.tour)}\n\nSend /send to tell your players.`;
   }
 }

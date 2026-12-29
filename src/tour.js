@@ -1,3 +1,4 @@
+import { usd, parseUsd } from '../shared/money.js';
 // The tournament screens: the card on the main screen, the tournament page, and the owner's form.
 // The server decides everything (server/tour.js); nothing shows until it sends a tournament.
 import { TIME_CONTROLS } from '../shared/game.js';
@@ -10,7 +11,7 @@ let app = null; // { net, esc, face, ICON, starIcon, big, notify, showTab, tab, 
 let data = null; // the last "tour" message
 let cancelSure = false;
 let asked = 0;
-const form = { inMinutes: '60', minutes: '30', tc: '3+2', prizes: '200 100 50' }; // kept while the page redraws
+const form = { inMinutes: '60', minutes: '30', tc: '3+2', prizes: '20 10 5' }; // kept while the page redraws
 
 export const initTour = (ctx) => {
   app = ctx;
@@ -25,7 +26,7 @@ const left = (ms) => {
   return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h ? `${h}h ${m}m` : `${m}:${String(s % 60).padStart(2, '0')}`;
 };
 const count = (at) => `<b data-tour-until="${at}">${left(at - now())}</b>`;
-const stars = (n) => `${app.ICON(app.starIcon)}${app.big(n)}`;
+const stars = (n) => `${app.ICON(app.starIcon)}${app.money(n)}`;
 const ordinal = (n) => `${n}${[, 'st', 'nd', 'rd'][n % 100 >> 3 ^ 1 && n % 10] || 'th'}`;
 const when = (at) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -97,8 +98,8 @@ export function tourPage(el) {
       + (t.state === 'upcoming' ? line('Start, your time', `<b>${when(t.starts)}</b>`) : '')
       + (over ? '' : line('Length', `<b>${Math.round((t.ends - t.starts) / 60000)} min</b>`))
       + line('Each game', `<b>${TIME_CONTROLS[t.tc].label}</b>`) + line('Players', `<b>${app.big(d.players)}</b>`);
-  const rules = `<div class="card"><b>Prizes in play stars</b>${t.prizes.map((p, i) => line(ordinal(i + 1), `<b>${stars(p)}</b>`)).join('')}</div>
-    <p class="muted center">Free to join. No stars are staked in the games. A win is 2 points, a draw 1. Prizes need ${t.need} players.</p>`;
+  const rules = `<div class="card"><b>Prizes in play dollars</b>${t.prizes.map((p, i) => line(ordinal(i + 1), `<b>${stars(p)}</b>`)).join('')}</div>
+    <p class="muted center">Free to join. No money is staked in the games. A win is 2 points, a draw 1. Prizes need ${t.need} players.</p>`;
   // While it runs the picture is small, so the table is on the first screen.
   el.innerHTML = `<h2>${over ? 'Tournament over' : 'Tournament'}</h2>
     <div class="page-art${live ? ' slim' : ''}">${scene('trophy')}</div>
@@ -118,7 +119,7 @@ export function ownerTourCard(owner) {
   if (!data || !owner) return ''; // tournaments are switched off on the server
   const t = owner.tour;
   if (t) return `<div class="card why"><b>Tournament</b>
-    <span>${when(t.starts)}, ${Math.round((t.ends - t.starts) / 60000)} min, ${TIME_CONTROLS[t.tc].label}. Prizes: ${t.prizes.join(', ')}.</span>
+    <span>${when(t.starts)}, ${Math.round((t.ends - t.starts) / 60000)} min, ${TIME_CONTROLS[t.tc].label}. Prizes: ${t.prizes.map(usd).join(', ')}.</span>
     <button type="button" data-tour-cancel>${cancelSure ? 'Press again to cancel it' : 'Cancel tournament'}</button></div>`;
   const field = (name, label, extra = '') => `<label class="field"><span>${label}</span><input type="text" inputmode="numeric" name="${name}" value="${app.esc(form[name])}" ${extra}></label>`;
   return `<form class="card why" data-tournew><b>New tournament</b>
@@ -126,7 +127,7 @@ export function ownerTourCard(owner) {
     ${field('minutes', 'Lasts (10 to 180 minutes)', 'maxlength="3"')}
     <span class="muted">Each game</span>
     <div class="seg steps four">${Object.entries(TIME_CONTROLS).map(([key, c]) => `<button type="button" data-tour-tc="${key}" aria-pressed="${form.tc === key}">${c.label}</button>`).join('')}</div>
-    ${field('prizes', 'Prizes, 1st place first')}
+    ${field('prizes', 'Prizes in $, 1st place first')}
     <button class="primary">Make the tournament</button></form>`;
 }
 
@@ -141,7 +142,7 @@ export function wireOwnerTour(el) {
     f.onsubmit = (e) => {
       e.preventDefault();
       const whole = (v) => (/^\d+$/.test(v.trim()) ? Number(v) : -1);
-      const prizes = form.prizes.split(/[\s,]+/).filter(Boolean).map(whole);
+      const prizes = form.prizes.split(/[\s,]+/).filter(Boolean).map(parseUsd);
       app.net.send({ type: 'tour_new', inMinutes: whole(form.inMinutes), minutes: whole(form.minutes), tc: form.tc, prizes });
       document.activeElement?.blur();
     };
@@ -171,7 +172,7 @@ export function onTour(msg) {
   } else if (msg.type === 'tour_note' && msg.kind === 'paused') {
     app.notify('You did not move, so your tournament games are paused.', [['Open', () => app.showTab('tour')]]);
   } else if (msg.type === 'tour_over') {
-    if (msg.stars) queueMicrotask(() => moment({ art: trophyArt, title: `+${app.big(msg.stars)}`, sub: `${ordinal(msg.place)} in the tournament`, to: '#wallet', ms: 2200 }));
+    if (msg.stars) queueMicrotask(() => moment({ art: trophyArt, title: `+${app.money(msg.stars)}`, sub: `${ordinal(msg.place)} in the tournament`, to: '#wallet', ms: 2200 }));
     else if (app.tab() !== 'tour') app.notify('The tournament is over.', [['See the table', () => app.showTab('tour')]]);
   } else if (msg.type === 'error' && msg.code === 'tour_closed') {
     app.notify('The tournament is closed.');

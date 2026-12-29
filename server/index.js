@@ -1,4 +1,5 @@
 import { TIME_CONTROLS } from '../shared/game.js';
+import { usd, unitsOf } from '../shared/money.js';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, statSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
@@ -30,6 +31,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
 
 const HELLO_MS = 10_000;
+const GIFTS_OFF = 'Gifts are switched off for now.';
 const MAX_UNSIGNED = 200;
 const MAX_PER_ADDRESS = 40;
 const PACKERS = {
@@ -42,11 +44,14 @@ const cleanName = (v) => (typeof v === 'string' ? v.replace(/[\p{C}<>]/gu, '').t
 
 const licenses = readFileSync(new URL('./licenses.txt', import.meta.url));
 
+// MIN_CUT_CENTS replaced MIN_CUT, which counted stars. GIFTS=on brings back gifts and checks.
 export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken = process.env.BOT_TOKEN, now,
   unlimited = process.env.UNLIMITED,
   ownerId = process.env.OWNER_ID,
   ownerName = process.env.OWNER_USERNAME || 'D1haxxx',
-  newPerHour = process.env.NEW_ACCOUNTS_PER_HOUR || 20, trustProxy = process.env.TRUST_PROXY === '1', cutPercent = process.env.CUT_PERCENT || 5, minimumCut = process.env.MIN_CUT || 5, starStep = process.env.STAR_STEP || 0.25, cashFeePercent = process.env.CASH_FEE_PERCENT || 5,
+  newPerHour = process.env.NEW_ACCOUNTS_PER_HOUR || 20, trustProxy = process.env.TRUST_PROXY === '1', cutPercent = process.env.CUT_PERCENT || 5, minimumCut = unitsOf(Number(process.env.MIN_CUT_CENTS || 5)) / 100,
+  giftsOn = process.env.GIFTS === 'on',
+  starStep = process.env.STAR_STEP || 0.25, cashFeePercent = process.env.CASH_FEE_PERCENT || 5,
   publicUrl = process.env.PUBLIC_URL, privateGame = process.env.PRIVATE, allowedIds = process.env.ALLOWED_IDS,
   welcomePlayers = process.env.WELCOME_PLAYERS, welcomeStars = process.env.WELCOME_STARS, telegramFetch, eloTest = process.env.ELO_TEST !== 'off', tournaments = process.env.TOURNAMENTS !== 'off' } = {}) {
   // Pasted values often carry spaces, a line break or quotes.
@@ -131,7 +136,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   const cashFee = Number(cashFeePercent);
   if (!(cashFee >= 0 && cashFee <= 100)) throw new Error('CASH_FEE_PERCENT must be a number from 0 to 100.');
   const minCut = Number(minimumCut);
-  if (!(minCut >= 0 && minCut <= 1000)) throw new Error('MIN_CUT must be a number of stars from 0 to 1000.');
+  if (!(minCut >= 0 && minCut <= 1000)) throw new Error('MIN_CUT_CENTS must be a number of cents from 0 to 10000.');
   const step = Number(starStep) * 4;
   if (!Number.isInteger(step) || step < 1) throw new Error('STAR_STEP must be 0.25, 0.5, 0.75, 1 and so on.');
   // The owner is one Telegram account. OWNER_ID names it outright. Otherwise the first account that
@@ -158,6 +163,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   };
   const gifts = { players: count(welcomePlayers, 5), stars: count(welcomeStars, 5) };
   const welcomeCheck = (tgId) => {
+    if (!giftsOn) return null;
     if (!ownerNow() || isOwner(tgId) || !mayPlay(tgId) || !gifts.stars || !store.welcomeOn()) return store.check(tgId);
     return store.issueCheck(tgId, gifts.players, gifts.stars, (now ?? Date.now)());
   };
@@ -165,9 +171,10 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   // The owner's /welcome command. Anyone else gets no answer.
   const welcomeCommand = (tgId, arg) => {
     if (!isOwner(tgId)) return null;
+    if (!giftsOn) return GIFTS_OFF;
     if (arg === 'on' || arg === 'off') store.setWelcome(arg === 'on');
     const w = welcomeState();
-    return `Welcome checks are ${w.on ? 'on' : 'off'}. ${w.issued} of ${w.players} given, ${w.claimed} claimed, ${w.stars} play stars each.\nSend /welcome on or /welcome off.`;
+    return `Welcome checks are ${w.on ? 'on' : 'off'}. ${w.issued} of ${w.players} given, ${w.claimed} claimed, ${usd(w.stars)} play each.\nSend /welcome on or /welcome off.`;
   };
   // The bot can only write to someone who has pressed Start; the check also waits in the game.
   async function sendCheck(tgId, name) {
@@ -197,7 +204,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     const name = bot?.status().username;
     return { players: reach().length, list: drops.list().map((g) => ({ ...g, open: drops.open(g), link: name ? `https://t.me/${name}?start=gift_${g.code}` : null })) };
   };
-  const ownerData = () => ({ type: 'owner', stats: store.ownerStats(), welcome: welcomeState(), gifts: giftState(), promos: promos.list().map((p) => ({ ...p, link: promoLink(p.code) })), daily: daily.settings(), top: top.settings(), referral: referrals.settings(), tour: tournaments ? tours.current() : null, auto: auto.settings(), activity: store.activity(), summary: store.summary((now ?? Date.now)()) });
+  const ownerData = () => ({ type: 'owner', stats: store.ownerStats(), welcome: giftsOn ? welcomeState() : null, gifts: giftsOn ? giftState() : null, promos: promos.list().map((p) => ({ ...p, link: promoLink(p.code) })), daily: daily.settings(), top: top.settings(), referral: referrals.settings(), tour: tournaments ? tours.current() : null, auto: { ...auto.settings(), noDaily: !giftsOn }, activity: store.activity(), summary: store.summary((now ?? Date.now)()) });
   const shareCheck = async (check) => {
     const file = await bot?.gift(ownerNow(), check, giftText(check));
     if (file) drops.setFile(check.id, file);
@@ -222,11 +229,11 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     return bot?.broadcast([ownerNow()], { picture: banner(kind), text: `${text}\n\nhttps://t.me/${bot.status().username}${start}`, button: 'Play', query: null });
   };
   // TOURNAMENTS=off switches them off: nothing about them shows or runs.
-  const posts = () => readyPosts({ gifts: drops, promos, daily, top, referrals, tours: tournaments ? tours : null, store, now: clock() });
+  const posts = () => readyPosts({ giftsOn, gifts: drops, promos, daily, top, referrals, tours: tournaments ? tours : null, store, now: clock() });
   const preview = (post, note, buttons) => bot?.preview(ownerNow(), post.kind === 'gift' ? { bytes: giftPng(drops.byCode(post.query.slice(5))), type: 'image/png', name: 'gift-check.png' } : banner(post.kind), `${post.text}\n\n—\n${note}`, buttons);
   const messages = ownerMessages({ gifts: drops, share: shareCheck, send: sendOut, copy: copyToOwner, count: () => reach().length, posts, preview,
     auto: { press: (...a) => auto.press(...a) } });
-  const daily = new Daily(store);
+  const daily = new Daily(store, { closed: !giftsOn });
   const clock = now ?? Date.now;
   const top = new Top(store, clock());
   top.payDue(clock()); // a week that ended while the server was off
@@ -272,7 +279,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     const { code, ...view } = referrals.view(playerId);
     const name = bot?.status().username;
     const link = name ? `https://t.me/${name}?start=ref_${code}` : null;
-    const gift = view.on ? ` We each get ${view.stars} play stars after your first game.` : '';
+    const gift = view.on ? ` We each get ${usd(view.stars)} play money after your first game.` : '';
     const text = `Play chess with me at Crypto Chess.${gift}`;
     return { ...view, link, share: link && `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}` };
   };
@@ -284,7 +291,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   const inviteState = (invite) => {
     if (!invite) return null;
     const link = friendLink(invite.code);
-    const text = `Play me at Crypto Chess: ${invite.stars} play stars a move.`;
+    const text = `Play me at Crypto Chess: ${usd(invite.stars)} play money a move.`;
     return { code: invite.code, tc: invite.tc, stars: invite.stars, expires: invite.expires, link,
       share: link && `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`, waiting: !!invite.guest };
   };
@@ -326,18 +333,19 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           if (!invite) return { text: 'That game link is no longer open.' };
           if (store.idByTelegram(tgId) === host) return { text: 'This is your own game link. Send it to a friend.' };
           const p = store.player(host);
-          return { open: true, text: `${p.name} (Elo ${p.rating}) invites you: ${TIME_CONTROLS[invite.tc].label}, ${invite.stars} play star${invite.stars === 1 ? '' : 's'} a move.` };
+          return { open: true, text: `${p.name} (Elo ${p.rating}) invites you: ${TIME_CONTROLS[invite.tc].label}, ${usd(invite.stars)} play money a move.` };
         },
         onWelcome: welcomeCommand,
-        onMessageCommand: (tgId, command, text) => (!isOwner(tgId) ? null : command === '/daily' ? daily.command(text) : command === '/prizes' ? top.command(text) : command === '/referral' ? referrals.command(text) : command === '/auto' ? auto.command(text) : command === '/tournament' ? (tournaments ? tours.command(text) : 'Tournaments are switched off.') : messages(command, text)),
+        onMessageCommand: (tgId, command, text) => (!isOwner(tgId) ? null : (command === '/daily' || command === '/gift') && !giftsOn ? GIFTS_OFF : command === '/daily' ? daily.command(text) : command === '/prizes' ? top.command(text) : command === '/referral' ? referrals.command(text) : command === '/auto' ? auto.command(text) : command === '/tournament' ? (tournaments ? tours.command(text) : 'Tournaments are switched off.') : messages(command, text)),
         onChat: (tgId) => drops.remember(tgId),
         onGift: (tgId, code) => {
+          if (!giftsOn) return { text: GIFTS_OFF };
           const check = drops.byCode(code);
           if (!check) return { text: 'That check does not exist.' };
           if (isOwner(tgId)) return { text: 'This is your own check. Forward it to your players.' };
           if (drops.taken(check.id, tgId)) return { text: 'You already have this check.' };
           if (!drops.open(check)) return { text: 'This check is over.' };
-          return { open: true, stars: check.stars, text: `A gift check for ${check.stars} play stars.` };
+          return { open: true, stars: check.stars, text: `A gift check for ${usd(check.stars)} play money.` };
         },
         onPromo: (tgId, args) => (isOwner(tgId) ? promoCommand(promos, args, promoLink) : null),
         // A promo link: t.me/<bot>?start=promo_CODE. The code is kept for their next top up.
@@ -460,7 +468,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           if (!old && !isOwner(tgId)) store.logEvent(playerId, 'came', (now ?? Date.now)());
           ownerSocket = isOwner(tgId);
           unsigned.delete(ws);
-          send(playerId, { type: 'welcome', player: arena.profile(playerId), token: auth.token, cut, minCut, step, owner: isOwner(tgId), telegramId: tgId, check: tgId == null ? null : welcomeCheck(tgId), promo: promos.waiting(who(playerId)), gift: tgId == null || isOwner(tgId) ? null : drops.waiting(tgId), invite: inviteState(arena.invite(playerId)) });
+          send(playerId, { type: 'welcome', player: arena.profile(playerId), token: auth.token, cut, minCut, step, owner: isOwner(tgId), telegramId: tgId, check: tgId == null ? null : welcomeCheck(tgId), promo: promos.waiting(who(playerId)), gift: !giftsOn || tgId == null || isOwner(tgId) ? null : drops.waiting(tgId), giftsOn, invite: inviteState(arena.invite(playerId)) });
           if (tgId != null) sendCheck(tgId, auth.player.name).catch((e) => console.error(e.message));
           send(playerId, { type: 'lobby', games: arena.lobby(playerId) });
           const g = arena.activeGame(playerId);
@@ -494,7 +502,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           case 'topup': return arena.topup(playerId, m.amount);
           case 'cashout': return arena.cashout(playerId, m.amount);
           case 'welcome_switch':
-            if (!isOwner(tgId)) return;
+            if (!giftsOn || !isOwner(tgId)) return;
             store.setWelcome(m.on === true);
             return send(playerId, ownerData());
           case 'promo_new': {
@@ -509,9 +517,9 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
             return send(playerId, ownerData());
           // The owner's page: make a check, share its link, and post it if asked.
           case 'gift_new': {
-            if (!isOwner(tgId)) return;
+            if (!giftsOn || !isOwner(tgId)) return;
             const wanted = { stars: m.stars, people: m.people, hours: m.hours, posted: m.post === true };
-            if (!validCheck(wanted)) return send(playerId, { type: 'promo_error', error: 'Use whole numbers: up to 1,000 stars, 100,000 players and 720 hours.' });
+            if (!validCheck(wanted)) return send(playerId, { type: 'promo_error', error: 'Use up to $100, 100,000 players and 720 hours.' });
             const check = drops.create(wanted);
             shareCheck(check);
             if (wanted.posted) sendOut({ kind: 'gift', gift: check, text: giftText(check), button: 'Activate', query: `gift=${check.code}` });
@@ -523,7 +531,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
             return send(playerId, ownerData());
           // A prepared message lets Telegram show the owner their list of chats, picture and all.
           case 'gift_share': {
-            if (!isOwner(tgId) || !bot) return;
+            if (!giftsOn || !isOwner(tgId) || !bot) return;
             const check = drops.byId(m.id);
             if (!check || !drops.open(check)) return send(playerId, { type: 'promo_error', error: 'That check is closed.' });
             (async () => {
@@ -603,6 +611,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
             top.set({ on: m.on, prizes: m.prizes });
             return send(playerId, ownerData());
           case 'gift': {
+            if (!giftsOn) return;
             if (tgId == null || isOwner(tgId) || typeof m.code !== 'string') return;
             const result = drops.claim(m.code, tgId, playerId);
             if (!result.error) arena.pushProfile(playerId);
@@ -611,6 +620,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           case 'promo': return send(playerId, { type: 'promo', ...tryCode(who(playerId), m.code) });
           // Only ever the signed-in account's own check: nothing in the message says which.
           case 'claim':
+            if (!giftsOn) return;
             if (tgId == null || !store.claimCheck(tgId, playerId, (now ?? Date.now)())) return;
             arena.pushProfile(playerId);
             return send(playerId, { type: 'claimed', check: store.check(tgId) });

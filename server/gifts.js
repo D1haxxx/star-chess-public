@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { Resvg } from '@resvg/resvg-js';
+import { usd, parseUsd } from '../shared/money.js';
 
 const font = fileURLToPath(new URL('./receipt/nunito-800.ttf', import.meta.url));
 
@@ -27,7 +28,7 @@ export function banner(kind) {
 }
 
 const until = (at) => `${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}, ${new Date(at).toISOString().slice(11, 16)} UTC`;
-export const giftText = (g) => `🎁 Check for ${g.stars} ⭐ for ${g.people} players\n\nTotal ${(g.stars * g.people).toLocaleString('en-US')} ⭐\nActive until ${until(g.ends)}`;
+export const giftText = (g) => `🎁 Check for ${usd(g.stars)} play money for ${g.people} players\n\nTotal ${usd(g.stars * g.people)}\nActive until ${until(g.ends)}`;
 
 export class Gifts {
   constructor(store, now) {
@@ -137,7 +138,7 @@ export class Gifts {
 export const validCheck = ({ stars, people, hours }) =>
   [[stars, 1000], [people, 100_000], [hours, 720]].every(([n, max]) => Number.isInteger(n) && n >= 1 && n <= max);
 
-export const INVITE = 'Go play! ♟\n\nOpen games are waiting. Pick your time and your stars a move.';
+export const INVITE = 'Go play! ♟\n\nOpen games are waiting. Pick your time and your stake, from $0.01 to $5 a move.';
 
 // What the owner is told once a message has gone out: how many got it, and why the others did not.
 export const NOBODY = 'Nobody got it: there are no players to send to yet. A player has to press Start in the bot first. Your own account is not counted.';
@@ -157,7 +158,7 @@ export function sendReport({ sent, total, never = 0, blocked = 0, other = 0, err
 export function ownerMessages({ gifts, send, share, copy = async () => {}, count = () => gifts.audience().length, posts = () => [], preview = async () => {}, auto = null }) {
   let draft = null;
   const whole = (v, max) => (/^\d+$/.test(v ?? '') && Number(v) >= 1 && Number(v) <= max ? Number(v) : null);
-  const status = () => gifts.list().map((g) => `${g.stars} ⭐ for ${g.people}: ${g.claimed} taken, ${gifts.open(g) ? `open until ${until(g.ends)}` : 'closed'}`).join('\n') || 'No gift checks yet.';
+  const status = () => gifts.list().map((g) => `${usd(g.stars)} for ${g.people}: ${g.claimed} taken, ${gifts.open(g) ? `open until ${until(g.ends)}` : 'closed'}`).join('\n') || 'No gift checks yet.';
   const players = () => `${count()} player${count() === 1 ? '' : 's'}`;
   const sendButton = (data) => ['Send to all players', data];
   const choices = () => [sendButton(`send:${draft.id}`), ['Only give me the link', `link:${draft.id}`]];
@@ -215,17 +216,18 @@ export function ownerMessages({ gifts, send, share, copy = async () => {}, count
       if (args[0] === 'link') {
         if (draft?.kind === 'gift') return linkOnly();
         const gift = gifts.list().find((g) => gifts.open(g));
-        if (!gift) return 'First say what the check is, for example: /gift 5 100 24';
+        if (!gift) return 'First say what the check is, for example: /gift 0.50 100 24';
         await share(gift);
         return { text: 'Forward that message, or copy its link, to anyone you like.', buttons: gift.posted ? [] : [sendButton(`post:${gift.id}`)] };
       }
       if (args[0] === 'send') {
         if (draft?.kind === 'gift') return deliver();
         const waiting = gifts.list().find((g) => gifts.open(g) && !g.posted); // made with "link", not sent yet
-        return waiting ? postGift(waiting) : 'First say what to send, for example: /gift 5 100 24';
+        return waiting ? postGift(waiting) : 'First say what to send, for example: /gift 0.50 100 24';
       }
-      const [stars, people, hours] = [whole(args[0], 1000), whole(args[1], 100_000), whole(args[2] ?? '24', 720)];
-      if (!stars || !people || !hours) return `${status()}\n\nTo make one: /gift stars players hours\nExample: /gift 5 100 24\nThen press a button under the preview.\nTo stop it: /gift off`;
+      const amount = parseUsd(args[0]);
+      const [stars, people, hours] = [Number.isInteger(amount) && amount >= 1 && amount <= 1000 ? amount : null, whole(args[1], 100_000), whole(args[2] ?? '24', 720)];
+      if (!stars || !people || !hours) return `${status()}\n\nTo make one: /gift amount players hours\nExample: /gift 0.50 100 24\nThen press a button under the preview.\nTo stop it: /gift off`;
       newDraft({ kind: 'gift', stars, people, hours });
       return { text: `Preview:\n\n${giftText({ stars, people, ends: Date.now() + hours * 3_600_000 })}\n\nNothing is sent yet. There are ${players()} to send it to.`, buttons: choices() };
     }
@@ -235,7 +237,7 @@ export function ownerMessages({ gifts, send, share, copy = async () => {}, count
       return { text: `Preview:\n\n${draft.text}\n\nNothing is sent yet. It goes with a picture and a Play button to ${players()}.`, buttons: choices() };
     }
     if (text === 'send' && draft?.kind === 'news') return deliver();
-    if (!text || text === 'send') return 'Write the message after the command, for example:\n/announce Open games are here. Pick your stars and time.';
+    if (!text || text === 'send') return 'Write the message after the command, for example:\n/announce Open games are here. Pick your stake and time.';
     newDraft({ kind: 'news', text: text.slice(0, 900) });
     return { text: `Preview:\n\n${draft.text}\n\nNothing is sent yet. It goes to ${players()}.`, buttons: choices() };
   };

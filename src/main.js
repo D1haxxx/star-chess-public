@@ -26,12 +26,12 @@ import gamesArt from './art/tgames.webp';
 import starsArt from './art/tstars.webp';
 import meArt from './art/tme.webp';
 import offerArt from './art/idraw.webp';
-import treeArt from './art/tree.webp';
 import clockArt from './art/clock.webp';
 import resignArt from './art/iflagp.webp';
-import { hangLights, snow, openGift } from './xmas.js';
+import { openGift } from './xmas.js';
 import { Engine } from './engine.js';
 import { countTo, floatDelta, burst, confetti, starRain } from './fx.js';
+import { usd, unitsOf, parseUsd, MIN_STAKE, MAX_STAKE } from '../shared/money.js';
 import { fromScore, fromResult, fromMaterial } from '../shared/odds.js';
 import { terms, PLAY_MONEY } from '../shared/terms.js';
 import { PLACEMENT_GAMES, RANKS, standing, isPlacing, gamesPlayed, rankName } from '../shared/rank.js';
@@ -40,6 +40,7 @@ import { initTour, onTour, tourCard, tourPage, tourKey, askTour, ownerTourCard, 
 import { initOwnerTest, onOwnerTest, askOwnerTest, ownerPage, ownerTab, wireOwnerTest } from './ownertest.js'; // ownertest
 import { initElo, onElo, eloPage, offerElo } from './elotest.js';
 import { initTelegram, initData, backButton, haptic, shareToChat } from './telegram.js';
+import './dollars.css';
 
 const $ = (s) => document.querySelector(s);
 // Quick Play and Pass and play are switched off: you create a game or join one. true brings them back.
@@ -49,11 +50,13 @@ const rankArt = (name) => RANK_ART[`./art/rank-${String(name).toLowerCase()}.web
 const TOPUP = 500;
 const MAX_STARS = 100_000;
 const PACKS = [[100, 'Pile', pileArt], [500, 'Sack', sackArt], [1000, 'Chest', chestArt]];
-const MAXED = `You can hold at most ${MAX_STARS.toLocaleString('en-US')} play stars.`;
+const MAXED = `You can hold at most ${usd(MAX_STARS)} of play money.`;
 // What a top up may still add to a balance.
 const room = (balance, amount) => Math.max(0, Math.min(amount, MAX_STARS - balance));
 const BIG = 999_999_999;
-const big = (n) => Math.min(n, BIG).toLocaleString('en-US');
+const big = (n) => Math.min(n, BIG).toLocaleString('en-US'); // a count
+const money = (n) => (n >= BIG ? '\u221e' : usd(n)); // an amount of play money
+const gain$ = (n) => `${n > 0 ? '+' : ''}${usd(n)}`;
 const many = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
 const ICON = (svg) => (svg.startsWith('<svg') ? svg : `<img class="ico" alt="" src="${svg}">`);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -79,7 +82,8 @@ if (!local.game.moves.length) local.game.step = step;
 let online = null; // last server snapshot of my game
 let me = null; // server profile
 let cut = 5; // percent of the pot the game keeps, set by the server
-let minCut = 5; // and at least this many stars from a game with a winner
+let minCut = 0.5; // and at least this much from a game with a winner
+let giftsOn = false; // the server says whether gifts and checks are switched on
 let isOwner = false;
 let dollarsTab = false; // ownertest: the owner's bottom button opens the dollars page, the stars chip the usual one
 let telegramId = null;
@@ -89,7 +93,7 @@ let ownerPromos = [];
 let ownerGifts = null;
 let ownerActivity = null;
 let ownerSummary = null;
-const giftForm = { stars: '5', other: '', people: '100', hours: '24', confirm: false }; // kept while the page redraws
+const giftForm = { stars: '0.50', other: '', people: '100', hours: '24', confirm: false }; // kept while the page redraws
 let promo = null; // the code waiting for the next top up
 let searching = null; // time control while queued
 let hosting = null; // stars per move of your open game while it waits
@@ -360,7 +364,7 @@ function celebrate() {
 }
 
 let topped = null;
-const toppedUp = (amount) => moment({ art: amount >= 1000 ? chestArt : amount >= 500 ? sackArt : pileArt, title: `+${amount.toLocaleString('en-US')}`, sub: 'play stars', to: '#wallet' });
+const toppedUp = (amount) => moment({ art: amount >= 1000 ? chestArt : amount >= 500 ? sackArt : pileArt, title: `+${usd(amount)}`, sub: 'play dollars', to: '#wallet' });
 function topup(amount = TOPUP, color = turnOf(local.game)) {
   if (mode === 'online' || (me && mode !== 'local')) {
     if (!net.send({ type: 'topup', amount })) return notify('Not connected. Try again in a moment.');
@@ -376,7 +380,7 @@ function topup(amount = TOPUP, color = turnOf(local.game)) {
 
 const feeOf = () => me?.cashFee ?? 5;
 
-// Demo cash out. It moves play stars into a demo wallet and records it. Nothing is paid.
+// Demo cash out. It moves play dollars into a demo wallet and records it. Nothing is paid.
 function cashOut(amount) {
   if (me) return net.send({ type: 'cashout', amount }) || notify('Not connected. Try again in a moment.');
   const count = load('cashouts', []);
@@ -390,8 +394,8 @@ function cashOut(amount) {
 
 function cashedOut(entry) {
   renderPage();
-  setTimeout(() => moment({ art: chestArt, title: (entry.net ?? entry.amount).toLocaleString('en-US'), sub: 'moved to your demo wallet', tone: 'blue' }), 60);
-  openDialog('#modal', 'Demo cash out done', `<p class="ref">${entry.ref}</p><p>${(entry.net ?? entry.amount).toLocaleString('en-US')} play stars moved to your demo wallet. Fee: ${(entry.fee ?? 0).toLocaleString('en-US')}.</p><p class="muted">Demo, nothing is paid out.</p>`);
+  setTimeout(() => moment({ art: chestArt, title: usd(entry.net ?? entry.amount), sub: 'moved to your demo wallet', tone: 'blue' }), 60);
+  openDialog('#modal', 'Demo cash out done', `<p class="ref">${entry.ref}</p><p>${usd(entry.net ?? entry.amount)} moved to your demo wallet. Fee: ${usd(entry.fee ?? 0)}.</p><p class="muted">Demo, nothing is paid out.</p>`);
 }
 
 function remember(entry) {
@@ -418,9 +422,9 @@ const ERRORS = {
   flagged: 'Time ran out.',
   short: 'Top up first.',
   cashout_in_game: 'Finish your game before cashing out.',
-  cashout_amount: 'Enter a whole number you have.',
+  cashout_amount: 'Enter an amount you have.',
   offer_gone: 'That game is gone. Pick another.',
-  bad_stake: 'Choose from 0.10 to 10 stars a move.',
+  bad_stake: 'Choose from $0.01 to $5 a move.',
   draw_wait: 'You can offer a draw again in a few moves.',
   telegram_only: 'Open Crypto Chess from your Telegram bot to show your name and photo and play online.',
   sign_in_failed: 'Telegram sign in failed: this game is connected to a different bot than the one you opened it from.',
@@ -445,16 +449,16 @@ const claimCheck = () => {
 };
 const checkCard = () =>
   check && !check.claimedAt
-    ? `<div class="card why check-card"><img alt="" src="${giftArt}"><strong>Welcome check</strong><span>${big(check.amount)} play stars.</span><button class="primary" data-claim>Add ${big(check.amount)} stars</button></div>`
+    ? `<div class="card why check-card"><img alt="" src="${giftArt}"><strong>Welcome check</strong><span>${money(check.amount)} of play money.</span><button class="primary" data-claim>Add ${money(check.amount)}</button></div>`
     : '';
 
 const giftCard = () =>
   gift
-    ? `<div class="card why check-card"><img alt="" src="${giftArt}"><strong>Gift check</strong><span>${big(gift.stars)} play stars.</span><button class="primary" data-gift>Add ${big(gift.stars)} stars</button></div>`
+    ? `<div class="card why check-card"><img alt="" src="${giftArt}"><strong>Gift check</strong><span>${money(gift.stars)} of play money.</span><button class="primary" data-gift>Add ${money(gift.stars)}</button></div>`
     : '';
 
 const describe = (p) =>
-  `+${p.bonus.toLocaleString('en-US')} stars${p.min ? ` on a top up of ${p.min.toLocaleString('en-US')} or more` : ' on a top up'}${p.firstOnly ? ', first top up only' : ''}`;
+  `+${usd(p.bonus)}${p.min ? ` on a top up of ${usd(p.min)} or more` : ' on a top up'}${p.firstOnly ? ', first top up only' : ''}`;
 
 // The Stars page: type a code, or see the one that is waiting.
 const promoCard = () =>
@@ -466,15 +470,15 @@ const promoCard = () =>
 const chip = (key, value, label) => `<button type="button" data-gc="${key}" data-v="${value}" aria-pressed="${giftForm[key] === value && !(key === 'stars' && giftForm.other)}">${label}</button>`;
 const giftOwnerCards = () => (!ownerGifts ? '' : `
     <form class="card why" data-newgift><b>New gift check</b>
-      <span class="muted">Play stars each</span>
-      <div class="seg steps three">${['5', '10', '15', '25', '50', '100'].map((n) => chip('stars', n, n)).join('')}</div>
-      <label class="field"><span>Other amount</span><input type="text" inputmode="numeric" maxlength="4" data-gi="other" value="${esc(giftForm.other)}"></label>
+      <span class="muted">Play dollars each</span>
+      <div class="seg steps three">${['0.50', '1', '1.50', '2.50', '5', '10'].map((n) => chip('stars', n, `$${n}`)).join('')}</div>
+      <label class="field"><span>Other amount</span><input type="text" inputmode="decimal" maxlength="6" data-gi="other" value="${esc(giftForm.other)}"></label>
       <label class="field"><span>How many players</span><input type="text" inputmode="numeric" maxlength="6" data-gi="people" value="${esc(giftForm.people)}"></label>
       <span class="muted">Open for</span>
       <div class="seg steps three">${chip('hours', '1', '1 hour')}${chip('hours', '24', '1 day')}${chip('hours', '168', '7 days')}</div>
       <button type="button" class="primary" data-post>${giftForm.confirm ? `Press again to send to ${ownerGifts.players}` : `Send to all players (${ownerGifts.players})`}</button>
       <button>Only give me the link</button></form>
-    ${ownerGifts.list.map((g) => `<div class="card why"><b>${g.stars} stars for ${g.people.toLocaleString('en-US')}</b>
+    ${ownerGifts.list.map((g) => `<div class="card why"><b>${usd(g.stars)} for ${g.people.toLocaleString('en-US')}</b>
       <span>${g.claimed} taken. ${g.open ? `Open until ${new Date(g.ends).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.` : 'Closed.'}</span>
       ${g.open && g.link ? `<input type="text" readonly aria-label="Gift check link" value="${esc(g.link)}" data-link>
       <button type="button" class="primary" data-share="${g.id}">Send to a chat</button>
@@ -486,7 +490,7 @@ function wireGiftCards(el) {
     const whole = (v) => (/^\d+$/.test(v.trim()) ? Number(v) : -1);
     giftForm.confirm = false;
     giftForm.sent = post;
-    net.send({ type: 'gift_new', stars: whole(giftForm.other || giftForm.stars), people: whole(giftForm.people), hours: whole(giftForm.hours), post });
+    net.send({ type: 'gift_new', stars: parseUsd(giftForm.other || giftForm.stars), people: whole(giftForm.people), hours: whole(giftForm.hours), post });
     document.activeElement?.blur();
   };
   form.onsubmit = (e) => { e.preventDefault(); make(false); };
@@ -507,7 +511,7 @@ function wireGiftCards(el) {
 }
 
 const at = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const HOW = { timeout: 'on time', 'out of stars': 'out of stars', resignation: 'by resignation', checkmate: 'by checkmate', agreement: 'agreed' };
+const HOW = { timeout: 'on time', 'out of stars': 'out of money', resignation: 'by resignation', checkmate: 'by checkmate', agreement: 'agreed' };
 function gameLine(g) {
   const name = { w: g.white, b: g.black };
   const gone = g.away.map((c) => esc(name[c])).join(' and ');
@@ -521,12 +525,12 @@ function summaryCards() {
   const s = ownerSummary;
   if (!s) return '';
   const breakdown = (title, list, name) => (list.length ? `<span class="muted">${title}</span>${list.map(([key, n]) => line(name(key), n)).join('')}` : '');
-  const ENDS = { checkmate: 'Checkmate', resignation: 'Resignation', timeout: 'Out of time', 'out of stars': 'Out of stars', agreement: 'Agreed draw' };
+  const ENDS = { checkmate: 'Checkmate', resignation: 'Resignation', timeout: 'Out of time', 'out of stars': 'Out of money', agreement: 'Agreed draw' };
   return `<div class="card why"><b>Last 7 days</b>
       ${line('Players', s.players)}${line('Came back another day', s.cameBack)}${line('Games started', s.started)}${line('Games finished', s.finished)}${line('Aborted', s.aborted)}${line('Left during a game', s.leftDuring)}${line('Ended with someone gone', s.goneAtEnd)}
       ${breakdown('How games ended', s.how, (k) => ENDS[k] ?? esc(k))}
       ${breakdown('Time picked', s.times, (k) => TIME_CONTROLS[k]?.label ?? esc(k))}
-      ${breakdown('Stars a move picked', s.stars, (k) => `${Number(k)}`)}</div>
+      ${breakdown('Stake a move picked', s.stars, (k) => usd(Number(k)))}</div>
     <div class="card why"><b>Day by day (UTC)</b>${s.days.map((d) => line(new Date(d.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }), `${many(d.players, 'player')}, ${many(d.games, 'game')}`)).join('')}</div>`;
 }
 const WENT = { came: 'came', left: 'left', left_game: 'left during a game' };
@@ -537,8 +541,8 @@ const activityCards = () => (!ownerActivity ? '' : `
 const promoOwnerCards = () => `
     <form class="card why" data-newpromo><b>New promo code</b>
       <label class="field"><span>Code</span><input type="text" name="code" maxlength="24" autocomplete="off"></label>
-      <label class="field"><span>Extra stars</span><input type="text" name="bonus" inputmode="numeric" value="200"></label>
-      <label class="field"><span>Smallest top up</span><input type="text" name="min" inputmode="numeric" value="1000"></label>
+      <label class="field"><span>Bonus, $</span><input type="text" name="bonus" inputmode="decimal" value="20"></label>
+      <label class="field"><span>Smallest top up, $</span><input type="text" name="min" inputmode="decimal" value="100"></label>
       <label class="field"><span>How many people</span><input type="text" name="uses" inputmode="numeric" value="100"></label>
       <label class="field"><span>Last day (optional)</span><input type="date" name="ends"></label>
       <label class="check"><span>First top up only</span><input type="checkbox" name="firstOnly" checked></label>
@@ -608,7 +612,8 @@ function onMessage(msg) {
     syncConsent(me);
     syncUnlimited();
     cut = msg.cut ?? 5;
-    minCut = msg.minCut ?? 5;
+    minCut = msg.minCut ?? 0.5;
+    giftsOn = msg.giftsOn === true;
     step = msg.step ?? 1;
     if (!local.game.moves.length) local.game.step = step;
     isOwner = !!msg.owner;
@@ -667,21 +672,21 @@ function onMessage(msg) {
     queueMicrotask(() => shareToChat(msg.prepared, msg.url));
   } else if (msg.type === 'claimed') {
     check = msg.check;
-    queueMicrotask(() => { notify(`Welcome check added: ${big(check.amount)} play stars.`); moment({ art: NIGHT['./art/night/dgift.png'], title: `+${big(check.amount)}`, sub: 'play stars', to: '#wallet', ms: 1600 }); celebrate(); renderPage(); });
+    queueMicrotask(() => { notify(`Welcome check added: ${money(check.amount)}.`); moment({ art: chestArt, title: `+${money(check.amount)}`, sub: 'play dollars', to: '#wallet', ms: 1600 }); celebrate(); renderPage(); });
   } else if (msg.type === 'promo') {
     if (msg.promo) promo = msg.promo;
     queueMicrotask(() => { if (msg.error) notify(msg.error); renderPage(); if (msg.error) refuse(document.querySelector('[data-promo]')); else moment({ art: ticketArt, title: msg.promo.code, sub: describe(msg.promo), tone: 'violet', ms: 1600 }); });
   } else if (msg.type === 'daily') {
     if (msg.error) notify(msg.error);
-    else moment({ art: NIGHT['./art/night/dgift.png'], title: `+${big(msg.stars)}`, sub: 'play stars', to: '#wallet', ms: 1600 });
+    else moment({ art: chestArt, title: `+${money(msg.stars)}`, sub: 'play dollars', to: '#wallet', ms: 1600 });
     homeKey = '';
     renderHome();
   } else if (msg.type === 'gift') {
     gift = null;
-    queueMicrotask(() => { notify(msg.error ?? `Gift check added: ${big(msg.stars)} play stars.`); if (!msg.error) { moment({ art: NIGHT['./art/night/dgift.png'], title: `+${big(msg.stars)}`, sub: 'play stars', to: '#wallet', ms: 1600 }); celebrate(); } renderPage(); });
+    queueMicrotask(() => { notify(msg.error ?? `Gift check added: ${money(msg.stars)}.`); if (!msg.error) { moment({ art: NIGHT['./art/night/dgift.png'], title: `+${money(msg.stars)}`, sub: 'play dollars', to: '#wallet', ms: 1600 }); celebrate(); } renderPage(); });
   } else if (msg.type === 'bonus') {
     promo = null;
-    queueMicrotask(() => { notify(`Code ${msg.code}: ${msg.bonus.toLocaleString('en-US')} extra stars added.`); celebrate(); renderPage(); moment({ art: sackArt, title: `+${msg.bonus.toLocaleString('en-US')}`, sub: 'bonus stars', to: '#wallet' }); });
+    queueMicrotask(() => { notify(`Code ${msg.code}: ${usd(msg.bonus)} extra added.`); celebrate(); renderPage(); moment({ art: sackArt, title: `+${usd(msg.bonus)}`, sub: 'bonus', to: '#wallet' }); });
   } else if (msg.type === 'promo_error') {
     notify(msg.error);
     queueMicrotask(() => refuse(document.querySelector('[data-promo]')));
@@ -715,7 +720,8 @@ function onMessage(msg) {
     }
     if (msg.code === 'need_star') {
       searching = null;
-      notify('You need 1 game star to start an online match.', [['Get stars', () => { dollarsTab = false; showTab('stars'); }]]);
+      showTab('play');
+      needMoney();
     } else if (ERRORS[msg.code]) notify(ERRORS[msg.code]);
   } else if (msg.type === 'game') {
     onSnapshot(msg);
@@ -772,8 +778,11 @@ function quickPlay(tc) {
 }
 
 // An open game: you choose the stars and the clock, then anyone can join it.
+const needMoney = () => notify('You need at least $0.01 of play money to start a game.', [['Get dollars', () => { dollarsTab = false; showTab('stars'); }]]);
+
 function openGame(tc, stars) {
   if (net.blocked) return playInTelegram();
+  if (me && me.crystals < MIN_STAKE) return needMoney();
   searching = tc;
   hosting = stars;
   toast = null;
@@ -797,7 +806,7 @@ const lobbyRow = (o, i) => {
   const note = gap >= 200 ? `<em class="hard">${gap} Elo stronger than you</em>` : '';
   return `<div class="offer" style="--i:${i}">${face(o.name, o.photo)}<span class="about">
     <span class="who-line"><span class="nm">${esc(o.name)}</span>${crownMark(o.crown)}${isPlacing(o.games) ? '' : `<img class="mini-rank" alt="" src="${rankArt(rankName(o.rating))}">`}<i class="elo${gap >= 200 ? ' strong' : ''}">${o.rating} Elo</i></span>
-    <span class="terms-line"><b>${ICON(clockArt)}${TIME_CONTROLS[o.tc].label}</b><b>${ICON(starIcon)}${o.stars} a move</b></span>
+    <span class="terms-line"><b>${ICON(clockArt)}${TIME_CONTROLS[o.tc].label}</b><b>${ICON(starIcon)}${usd(o.stars)} a move</b></span>
     <span class="muted">${standing(o.rating, o.games)}</span>${note}</span>
     ${o.mine ? '<button data-unopen>Cancel</button>' : `<button class="join" data-take="${esc(o.id)}">Join</button>`}</div>`;
 };
@@ -827,42 +836,45 @@ function renderLobby() {
   list.querySelector('[data-unopen]')?.addEventListener('click', cancelSearch);
 }
 
-let stake = 0.5; // stars each move adds, for the next game you create
+let stake = 0.5; // what each move adds in the next game you create: 5 cents to start with
 
-// The slider runs from 0.10 to 10, with most of its length on the small stakes.
+// The slider runs from $0.01 to $5, with most of its length on the small stakes.
 const fromSlider = (v) => {
-  const x = 0.1 * 100 ** (v / 1000);
-  const grain = x < 1 ? 0.05 : x < 4 ? 0.25 : 0.5;
-  return Math.round(Math.round(x / grain) * grain * 100) / 100;
+  const x = 0.01 * 500 ** (v / 1000);
+  const grain = x < 0.1 ? 0.01 : x < 1 ? 0.05 : x < 2 ? 0.25 : 0.5;
+  return unitsOf(Math.round(x / grain) * grain);
 };
-const toSlider = (x) => Math.round((Math.log(x / 0.1) / Math.log(100)) * 1000);
+const toSlider = (units) => Math.round((Math.log(units / MIN_STAKE) / Math.log(MAX_STAKE / MIN_STAKE)) * 1000);
+// What the + and - buttons step through, in cents.
+const NOTCHES = [1, 2, 3, 5, 10, 15, 20, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500].map((c) => c / 10);
+const typedStake = (units) => (units / 10).toFixed(2);
 
 function createPage(el) {
   if (el.querySelector('[data-stake]')) return;
   el.innerHTML = `<h2>New game</h2>
     <div class="art-box">${scene('create')}</div>
     <div class="create-form">
-    <div class="card"><span class="muted">Stars per move</span>
+    <div class="card"><span class="muted">Play dollars per move</span>
       <div class="stepper-big"><button class="round" data-less aria-label="Less">&minus;</button>
-        <label>${ICON(starIcon)}<input type="text" inputmode="decimal" maxlength="5" data-stake aria-label="Stars each move adds" value="${stake}"></label>
+        <label>${ICON(starIcon)}<span class="cur">$</span><input type="text" inputmode="decimal" maxlength="4" data-stake aria-label="Dollars each move adds" value="${typedStake(stake)}"></label>
         <button class="round" data-more aria-label="More">+</button></div>
-      <input type="range" min="0" max="1000" data-range aria-label="Stars each move adds">
-      <div class="ends"><span>0.10</span><span>10</span></div>
+      <input type="range" min="0" max="1000" data-range aria-label="Dollars each move adds">
+      <div class="ends"><span>$0.01</span><span>$5</span></div>
       <span class="muted" data-cost></span></div>
     <div class="card"><span class="muted">Time</span>
       <div class="seg">${Object.entries(TIME_CONTROLS).map(([k, t]) => `<button data-tc="${k}" aria-pressed="${k === prefs.tc}">${t.label}</button>`).join('')}</div></div>
     <div class="start-row"><button class="primary big" data-create>Create game</button><button class="friend-btn" data-friend>Play a friend</button></div>
-    <p class="muted center">Game fee: ${cut}%, at least ${minCut} stars</p>
+    <p class="muted center">Game fee: ${cut}%, at least ${usd(minCut)}</p>
     </div>`;
   const input = el.querySelector('[data-stake]');
   const range = el.querySelector('[data-range]');
   // Both sides' first ten moves: 1 + 2 + … + 20 steps.
   const show = (from) => {
     const step = stepOf(stake);
-    el.querySelector('[data-cost]').textContent = step == null ? 'Choose from 0.10 to 10 stars.' : '';
+    el.querySelector('[data-cost]').textContent = step == null ? 'Choose from $0.01 to $5.' : `Each move costs more: ${usd(stake)}, then ${usd(stake * 2)}, then ${usd(stake * 3)}.`;
     el.querySelector('[data-create]').disabled = step == null;
     el.querySelector('[data-friend]').disabled = step == null;
-    if (from !== input) input.value = stake;
+    if (from !== input) input.value = typedStake(stake);
     if (step == null) return;
     if (from !== range) range.value = toSlider(stake);
     range.style.setProperty('--at', `${range.value / 10}%`);
@@ -873,11 +885,14 @@ function createPage(el) {
     haptic('soft');
     el.querySelector('label > .ico').animate([{ scale: '1' }, { scale: '1.25', rotate: '18deg' }, { scale: '1' }], { duration: 260 });
   };
-  const nudge = (way) => set(fromSlider(Math.max(0, Math.min(1000, toSlider(stepOf(stake) == null ? 0.5 : stake) + way * 45))));
+  const nudge = (way) => {
+    const from = stepOf(stake) == null ? 0.5 : stake;
+    set((way > 0 ? NOTCHES.find((n) => n > from) : NOTCHES.findLast((n) => n < from)) ?? from);
+  };
   el.querySelector('[data-less]').onclick = () => nudge(-1);
   el.querySelector('[data-more]').onclick = () => nudge(1);
   range.oninput = () => set(fromSlider(Number(range.value)), range);
-  input.oninput = () => set(Number(input.value.trim().replace(',', '.')), input);
+  input.oninput = () => set(parseUsd(input.value), input);
   el.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => {
     prefs.tc = b.dataset.tc;
     save('prefs', prefs);
@@ -920,53 +935,32 @@ function recentCard() {
 }
 const createArtIcon = PIECES.wN;
 const howCard = () => `<div class="how-card">
-    <div><img alt="" src="${createArtIcon}"><span><b>Create or join</b><small>Pick the stars and the time</small></span></div>
-    <div><img alt="" src="${starIcon}"><span><b>Every move adds stars</b><small>They pile up in one pot</small></span></div>
+    <div><img alt="" src="${createArtIcon}"><span><b>Create or join</b><small>Pick the stake and the time</small></span></div>
+    <div><img alt="" src="${starIcon}"><span><b>Every move adds money</b><small>They pile up in one pot</small></span></div>
     <div><img alt="" src="${trophyArt}"><span><b>Win the pot</b><small>The winner takes it</small></span></div>
   </div>`;
-
-// Days left until the New Year, then a week of wishing it.
-function newYear(at = new Date()) {
-  if (at.getMonth() === 0 && at.getDate() <= 7) return 0;
-  return new Date(at.getFullYear() + 1, 0, 1) - at;
-}
-const greeting = () => (newYear() === 0 ? 'HAPPY NEW YEAR' : new Date().getMonth() === 11 ? (new Date().getDate() < 27 ? 'MERRY XMAS' : 'HAPPY HOLIDAYS') : 'CRYPTO CHESS');
-function countdown() {
-  const el = document.querySelector('[data-count]');
-  if (!el) return;
-  const left = newYear();
-  const two = (n) => String(n).padStart(2, '0');
-  const s = Math.floor(left / 1000);
-  el.textContent = !left ? 'Good games this year' : left > 40 * 86_400_000 ? 'Chess with friends' : `New Year in ${Math.floor(s / 86400)}d ${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
-}
-setInterval(countdown, 1000);
 
 let homeKey = '';
 const NIGHT = import.meta.glob('./art/night/*.{png,webp}', { eager: true, query: '?url', import: 'default' });
 function renderHome() {
   const el = $('#home');
   const streak = me?.streak ?? { days: 0, wins: 0 };
-  const key = `${myInvite()?.code} ${JSON.stringify(me?.daily)} ${net.available} ${net.blocked} ${offlineFor > 0} ${streak.days} ${streak.wins} ${me?.rating} ${check && !check.claimedAt} ${gift?.code} ${prefs.tc} ${me?.name} ${me?.wins} ${me?.losses} ${load('history', [])[0]?.id} ${tourKey()}`;
+  const key = `${giftsOn} ${myInvite()?.code} ${JSON.stringify(me?.daily)} ${net.available} ${net.blocked} ${offlineFor > 0} ${streak.days} ${streak.wins} ${me?.rating} ${check && !check.claimedAt} ${gift?.code} ${prefs.tc} ${me?.name} ${me?.wins} ${me?.losses} ${load('history', [])[0]?.id} ${tourKey()}`;
   if (key === homeKey && el.firstChild) return renderLobby();
   homeKey = key;
   const gifts = me?.daily;
   el.innerHTML = `<div class="col main-col">
-      <div class="banner">
-        <img class="banner-tree" alt="" src="${treeArt}">
-        <div class="banner-text"><strong class="lit" data-greeting>${greeting()}</strong><span class="count" data-count></span></div>
-        <img class="banner-gift" alt="" src="${giftArt}">
-      </div>
       ${giftCard()}${checkCard()}${tourCard()}
       ${myInvite() ? '<button class="card friend-open" data-friend-open><span><b>Your friend link is open</b><small>Waiting for your friend</small></span><i>Open</i></button>' : ''}
-      <button class="big-tile play" data-new>
+      <button class="big-tile play${net.blocked ? ' blocked' : ''}" data-new>
         <span class="rays"></span>
         ${backdrop('play')}<span class="art">${scene('hero')}</span>
         <span class="words"><b>${net.blocked ? 'Play in Telegram' : 'Create game'}</b></span>
       </button>
       <div class="pair">
-        <button class="big-tile gift" ${gifts?.ready ? 'data-daily' : ''}>
+        ${giftsOn ? `<button class="big-tile gift" ${gifts?.ready ? 'data-daily' : ''}>
           <em ${net.blocked || !gifts || offlineFor > 0 ? 'hidden' : ''}>${gifts?.ready ? 'Free' : 'Taken'}</em>${backdrop('gift')}<span class="art">${scene('gift')}</span>
-          <span class="words"><b>Daily gift</b><small>${net.blocked ? 'In Telegram' : offlineFor > 0 ? 'No connection' : gifts ? `Day ${gifts.day} · ${gifts.stars} stars` : 'Off today'}</small></span></button>
+          <span class="words"><b>Daily gift</b><small>${net.blocked ? 'In Telegram' : offlineFor > 0 ? 'No connection' : gifts ? `Day ${gifts.day} · ${money(gifts.stars)}` : 'Off today'}</small></span></button>` : ''}
         <button class="big-tile open" data-open>
           <em>Live</em>${backdrop('open')}<span class="art">${scene('open')}</span>
           <span class="words"><b>Open games</b></span></button>
@@ -982,7 +976,6 @@ function renderHome() {
     </div>`;
   el.querySelector('[data-me]')?.addEventListener('click', () => showTab('profile'));
   el.querySelector('[data-games]')?.addEventListener('click', () => showTab('history'));
-  countdown();
   el.querySelector('[data-new]').onclick = openCreate;
   el.querySelector('[data-tour]')?.addEventListener('click', () => { askTour(); showTab('tour'); });
   el.querySelector('[data-friend-open]')?.addEventListener('click', () => showTab('friend'));
@@ -1044,11 +1037,11 @@ function renderStrips() {
       const p = online.players[color];
       name = p.name;
       extra = ` <span>${standing(p.rating, p.games ?? PLACEMENT_GAMES).replace('Qualification', 'Qual.')} · ${p.rating}${color === online.color ? '<i class="you"> · you</i>' : ''}</span>`;
-      if (color === online.color) purse = `<span class="spent">${ICON(starIcon)} ${big(online$())}</span>`;
+      if (color === online.color) purse = `<span class="spent">${ICON(starIcon)} ${money(online$())}</span>`;
     } else if (mode === 'review') {
       name = color === 'w' ? review.white : review.black;
     } else {
-      purse = `<span class="spent">${ICON(starIcon)} ${big(wallet(color))}</span>`;
+      purse = `<span class="spent">${ICON(starIcon)} ${money(wallet(color))}</span>`;
     }
     const lead = color === 'w' ? material : -material;
     const other = color === 'w' ? 'b' : 'w';
@@ -1112,8 +1105,8 @@ function renderNotice() {
     spin = !offered;
   } else if (short) {
     count = () => Math.max(0, Math.ceil(((short.until ?? now() + short.left) - now()) / 1000));
-    text = mode === 'online' ? (online.game.drawOffer && online.game.drawOffer !== online.color ? 'No stars' : 'Out of stars. Top up or you lose') : `${short.color === 'w' ? 'White' : 'Black'} is out of stars. Top up or lose`;
-    actions = [['Top up free', () => topup()]];
+    text = mode === 'online' ? (online.game.drawOffer && online.game.drawOffer !== online.color ? 'Not enough money' : 'Out of money. Top up or you lose') : `${short.color === 'w' ? 'White' : 'Black'} is out of money. Top up or lose`;
+    actions = [['Top up free', () => topup(unitsOf(10))]];
     if (mode === 'local' && local.paused) actions = [['Resume', resumeLocal]];
     if (mode === 'online' && online.game.drawOffer && online.game.drawOffer !== online.color) actions.push(['Accept draw', () => net.send({ type: 'draw', gameId: online.id, accept: true })]);
   } else if (toast && !(toast.why && tab !== 'play')) ({ text, actions } = { text: toast.text, actions: [...toast.actions, ['OK', () => { toast = null; renderNotice(); }]] });
@@ -1172,7 +1165,7 @@ function resultText() {
   const { winner, reason } = current().result;
   if (reason === 'aborted') return 'Game aborted.';
   if (reason === 'win') return `${winner === 'w' ? 'White' : 'Black'} wins.`;
-  if (reason === 'out of stars') return `${winner === 'w' ? 'White' : 'Black'} wins: ${winner === 'w' ? 'Black' : 'White'} ran out of stars.`;
+  if (reason === 'out of stars') return `${winner === 'w' ? 'White' : 'Black'} wins: ${winner === 'w' ? 'Black' : 'White'} ran out of money.`;
   return winner ? `${winner === 'w' ? 'White' : 'Black'} wins by ${reason}.` : `Draw: ${reason}.`;
 }
 
@@ -1308,7 +1301,7 @@ function renderOverlay() {
   el.className = 'overlay';
   if (!key) return el.replaceChildren();
   const waiting = hosting ? 'Waiting for someone to join' : 'Looking for an opponent';
-  const detail = hosting ? `${hosting} a move · ${TIME_CONTROLS[searching].label}` : `Elo ${me?.rating - 100}–${me?.rating + 100} · ${TIME_CONTROLS[searching].label}`;
+  const detail = hosting ? `${usd(hosting)} a move · ${TIME_CONTROLS[searching].label}` : `Elo ${me?.rating - 100}–${me?.rating + 100} · ${TIME_CONTROLS[searching].label}`;
   const words = net.online ? waiting : 'Connecting to the game server…';
   el.innerHTML = `<div class="wait-art">${scene('clock')}</div><b class="sweep" aria-label="${words}">${[...words].map((c, i) => `<i aria-hidden="true" style="--i:${i}">${c}</i>`).join('')}</b>
     <span>${net.online ? detail : ''}</span><button>Cancel</button>`;
@@ -1435,7 +1428,7 @@ function renderPot() {
     for (const color of g.result.winner ? [g.result.winner] : ['w', 'b']) if (won) flyStars(el, sideOf(color), 9);
     if (won && g.result.winner && (mode !== 'online' || g.result.winner === online.color)) {
       const gained = (mode === 'online' ? online.pot : g.pot)?.delta?.[g.result.winner] ?? 0;
-      if (gained > 0) setTimeout(() => moment({ art: NIGHT['./art/night/pile3.webp'], title: `+${gained.toLocaleString('en-US')}`, sub: 'You won' }), 700);
+      if (gained > 0) setTimeout(() => moment({ art: NIGHT['./art/night/pile3.webp'], title: `+${usd(gained)}`, sub: 'You won' }), 700);
     }
   }
   el.classList.toggle('paid', Boolean(won));
@@ -1445,7 +1438,7 @@ function renderPot() {
     heap.src = NIGHT[`./art/night/pile${tier}.webp`];
   }
   if (same && g.moves.length > potSeen.moves) heap.animate([{ scale: '1' }, { scale: '1.22 .86', offset: 0.35 }, { scale: '.94 1.1', offset: 0.65 }, { scale: '1' }], { duration: 480, delay: 500 });
-  countTo(number, total);
+  countMoney(number, total);
   potSeen = { key, moves: g.moves.length, over: Boolean(g.result) };
 }
 
@@ -1477,18 +1470,32 @@ function renderWallet() {
     el.classList.add('pulse');
   }
   el.classList.toggle('huge', value >= BIG);
-  if (value < 1000) return countTo(number, value);
+  if (value < 10_000) return countMoney(number, value); // under $1,000 in full
   // Big balances are shortened so the pot beside them keeps its full size.
   cancelAnimationFrame(number.raf);
   number.dataset.value = value;
   number.textContent = short$(value);
 }
 
-// 12.5K, 3M, or the infinity sign for the hidden command. Rounded down, never up.
+// An amount that rolls to its new value, always in whole cents.
+function countMoney(el, value, ms = 600) {
+  const from = el.dataset.value === undefined ? value : Number(el.dataset.value);
+  el.dataset.value = value;
+  cancelAnimationFrame(el.raf);
+  if (from === value || matchMedia('(prefers-reduced-motion: reduce)').matches || value >= BIG) return (el.textContent = money(value));
+  const t0 = performance.now();
+  const frame = (t) => {
+    const k = Math.min(1, (t - t0) / ms);
+    el.textContent = money(k < 1 ? from + (value - from) * (1 - (1 - k) ** 3) : value);
+    if (k < 1) el.raf = requestAnimationFrame(frame);
+  };
+  el.raf = requestAnimationFrame(frame);
+}
+
+// $1.2K, $10K, or the infinity sign for the hidden command. Rounded down, never up.
 function short$(n) {
   if (n >= BIG) return '\u221e';
-  const [unit, mark] = n >= 1e6 ? [1e6, 'M'] : [1e3, 'K'];
-  return `${Math.floor((n / unit) * 10) / 10}${mark}`;
+  return `$${Math.floor(n / 1000) / 10}K`;
 }
 
 /* ---------- moves, review, analysis ---------- */
@@ -1569,7 +1576,7 @@ function renderMoves(el) {
 /* ---------- tabs and pages ---------- */
 
 let tab = 'play';
-const TABS = { play: ['Play', playArt], history: ['Games', gamesArt], stars: ['Stars', starsArt] };
+const TABS = { play: ['Play', playArt], history: ['Games', gamesArt], stars: ['Dollars', starsArt] };
 
 function renderTabs() {
   const el = $('#tabs');
@@ -1719,7 +1726,7 @@ function badgeCard() {
     [dayArt, 'Week of chess', streak.days, 7],
     [crownArt, 'Ranked', played, PLACEMENT_GAMES],
     [trophyArt, '25 wins', me.wins, 25],
-    [giftArt, '100 games', played, 100],
+    [chestArt, '100 games', played, 100],
   ];
   return `<div class="card"><b>Badges</b><div class="badges">${badges
     .map(([art, name, have, need], i) => `<div class="${have >= need ? 'got' : ''}" style="--i:${i}"><img alt="" src="${art}"><span>${name}</span><small>${Math.min(have, need)} of ${need}</small></div>`)
@@ -1730,12 +1737,12 @@ function ownerCard() {
   if (!isOwner) return '';
   const s = ownerStats;
   return `<div class="card"><b>Owner (only you see this)</b>${s
-    ? `<div class="line"><span>Games with a cut</span><b>${s.matches}</b></div><div class="line"><span>Simulated cut (${cut}% or ${minCut} stars)</span><b>${ICON(starIcon)} ${s.fees}</b></div>`
+    ? `<div class="line"><span>Games with a cut</span><b>${s.matches}</b></div><div class="line"><span>Simulated cut (${cut}% or ${usd(minCut)})</span><b>${ICON(starIcon)} ${usd(s.fees)}</b></div>`
     : '<span class="muted">Loading…</span>'}
     <span class="muted">${PLAY_MONEY} This is not income.</span></div>${welcomeState ? `
     <div class="card why"><label class="check"><span><b>Welcome checks</b></span><input type="checkbox" data-welcome ${welcomeState.on ? 'checked' : ''}></label>
     <div class="line"><span>Given</span><b>${welcomeState.issued} of ${welcomeState.players}</b></div><div class="line"><span>Claimed</span><b>${welcomeState.claimed} of ${welcomeState.players}</b></div>
-    <span class="muted">The next new players to open the game get ${welcomeState.stars} play stars each. Only you see this.</span></div>` : ''}${summaryCards()}${giftOwnerCards()}${welcomeState ? promoOwnerCards() : ''}${activityCards()}`;
+    <span class="muted">The next new players to open the game get ${usd(welcomeState.stars)} each. Only you see this.</span></div>` : ''}${summaryCards()}${giftOwnerCards()}${promoOwnerCards()}${activityCards()}`;
 }
 
 
@@ -1751,28 +1758,27 @@ function starsPage(el) {
   const playing = mode === 'online' ? online.game : local.game;
   const busy = (SOLO || mode === 'online') && !playing.result && playing.moves.length > 0;
   const pot = busy ? starsOf(playing.reserved.w + playing.reserved.b) : 0;
-  const most = Math.max(0, Math.floor(account()));
+  const most = Math.max(0, Math.floor(account() * 10 + 1e-6) / 10); // whole cents
   const history = me ? me.cashouts ?? [] : load('cashouts', []);
   const total = me ? me.cashed ?? 0 : history.reduce((n, h) => n + (h.net ?? h.amount), 0);
   const playingOnline = online && !online.game.result;
   const blocked = me ? playingOnline : localActive();
   const typed = el.querySelector('[data-amount]')?.value ?? '';
-  el.innerHTML = `<h2>Stars</h2>
+  el.innerHTML = `<h2>Play dollars</h2>
     <p class="school">${PLAY_MONEY}</p>
-    <div class="card hero">${scene('treasure')}<strong>${big(me ? online$() : wallet('w'))}</strong></div>
-    <div class="card">${rows.map(([k, v]) => `<div class="line"><span>${k}</span><b>${ICON(starIcon)} ${big(v)}</b></div>`).join('')}<div class="line"><span>In the pot now</span><b>${ICON(starIcon)} ${pot}</b></div></div>
+    <div class="card balance"><img alt="" src="${starIcon}"><strong>${money(me ? online$() : wallet('w'))}</strong>${pot ? `<span class="muted">${usd(pot)} in the pot</span>` : ''}</div>
+    ${rows.length > 1 ? `<div class="card">${rows.map(([k, v]) => `<div class="line"><span>${k}</span><b>${money(v)}</b></div>`).join('')}</div>` : ''}
     ${promoCard()}
     <h3>Top up (demo, free)</h3>
-    <div class="packs">${PACKS.map(([amount, name, art]) => `<button data-pack="${amount}"><img class="art" alt="" src="${art}">
-      <strong>${amount.toLocaleString('en-US')}</strong><em>Free</em></button>`).join('')}</div>
+    <div class="packs small">${PACKS.map(([amount, name, art]) => `<button data-pack="${amount}" aria-label="Add ${usd(amount)}"><img class="art" alt="" src="${art}">
+      <strong>${usd(amount)}</strong></button>`).join('')}</div>
     <h3>Cash out (demo)</h3>
     <div class="card cash">
-      <label class="field"><span>Whole play stars, up to ${most.toLocaleString('en-US')}</span><input type="text" inputmode="numeric" maxlength="9" data-amount value="${esc(typed)}" ${blocked ? 'disabled' : ''}></label>
-      <button class="primary" data-cashout ${blocked || !most ? 'disabled' : ''}>Cash out</button>
+      <div class="cash-row"><label class="field"><span class="cur">$</span><input type="text" inputmode="decimal" maxlength="9" data-amount aria-label="Amount to cash out" placeholder="${(most / 10).toFixed(2)}" value="${esc(typed)}" ${blocked ? 'disabled' : ''}></label>
+      <button class="primary" data-cashout ${blocked || !most ? 'disabled' : ''}>Cash out</button></div>
       <span class="muted">${blocked ? 'Finish your game first.' : `Fee ${feeOf()}% · demo, nothing is paid out`}</span></div>
-    <div class="card"><div class="line"><span>Demo wallet</span><b>${ICON(starIcon)} ${total.toLocaleString('en-US')}</b></div>${history.length
-      ? history.map((h) => `<div class="line entry"><span><b>${esc(h.ref)}</b><span class="muted">${new Date(h.at).toLocaleDateString()} · fee ${(h.fee ?? 0).toLocaleString('en-US')}</span></span><b>${(h.net ?? h.amount).toLocaleString('en-US')}</b></div>`).join('')
-      : ''}</div>`;
+    ${history.length ? `<div class="card history"><div class="line"><span>Demo wallet</span><b>${usd(total)}</b></div>${
+      history.slice(0, 3).map((h) => `<div class="line entry"><span><b>${esc(h.ref)}</b><span class="muted">${new Date(h.at).toLocaleDateString()} · fee ${usd(h.fee ?? 0)}</span></span><b>${usd(h.net ?? h.amount)}</b></div>`).join('')}</div>` : ''}`;
   el.querySelector('[data-promo]')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const code = e.target.querySelector('input').value.trim();
@@ -1780,11 +1786,10 @@ function starsPage(el) {
   });
   el.querySelector('[data-cashout]').onclick = () => {
     const input = el.querySelector('[data-amount]');
-    const amount = Number(input.value.trim());
-    if (!Number.isInteger(amount) || amount < 1 || amount > most) return notify('Enter a whole number you have.');
+    const amount = parseUsd(input.value);
+    if (!(amount >= MIN_STAKE) || amount > most) return notify('Enter an amount you have.');
     const { fee, net: left } = cashOf(amount, feeOf());
-    const n = (x) => x.toLocaleString('en-US');
-    confirmDialog('Demo cash out?', `Amount: ${n(amount)}\nFee ${feeOf()}%: ${n(fee)}\nYou get: ${n(left)}\nDemo, nothing is paid out.`, 'Cash out', () => {
+    confirmDialog('Demo cash out?', `Amount: ${usd(amount)}\nFee ${feeOf()}%: ${usd(fee)}\nYou get: ${usd(left)}\nDemo, nothing is paid out.`, 'Cash out', () => {
       input.value = '';
       cashOut(amount);
     });
@@ -1835,8 +1840,8 @@ function profilePage(el) {
     <div class="card pf-head"><div class="pf-art">${face(who, me?.photo)}<img class="rank-big ${level && !isPlacing(gamesPlayed(me)) ? '' : 'locked'}" alt="" src="${rankArt(level?.name)}"></div><strong>${esc(who)} ${crownMark(me?.crown)}</strong>
       ${level ? `<div class="rankup"><div><b>${esc(level.name)}</b><span>Elo ${me.rating}</span></div><i><u style="--to:${Math.min(1, level.share)}"></u></i></div>` : ''}</div>
     <div class="card">
-      <div class="kpis"><div><span>Elo</span><strong>${me?.rating ?? '—'}</strong></div><div><span>Best</span><strong>${me?.best ?? '—'}</strong></div><div><span>Games</span><strong>${big(played)}</strong></div><div><span>Play stars</span><strong>${me ? (me.unlimited ? '∞' : big(online$())) : wallet('w')}</strong></div></div>
-      <div class="line total-won"><span>Total won</span><b>${ICON(starIcon)} ${(me?.won ?? 0).toLocaleString('en-US')}</b></div>
+      <div class="kpis"><div><span>Elo</span><strong>${me?.rating ?? '—'}</strong></div><div><span>Best</span><strong>${me?.best ?? '—'}</strong></div><div><span>Games</span><strong>${big(played)}</strong></div><div><span>Balance</span><strong>${money(me ? online$() : wallet('w'))}</strong></div></div>
+      <div class="line total-won"><span>Total won</span><b>${ICON(starIcon)} ${usd(me?.won ?? 0)}</b></div>
       ${ratingChart(me?.history ?? [])}${eloChanges(me?.history ?? [], me?.startRating ?? 1200)}</div>
     <div class="card record-card">
       <div class="ring" style="background:${ring}"><div><strong>${played ? `${Math.round((wins / played) * 100)}%` : '—'}</strong><span>Win</span></div></div>
@@ -1857,7 +1862,7 @@ function profilePage(el) {
     e.preventDefault();
     const f = new FormData(e.target);
     const number = (k) => (/^\d+$/.test(f.get(k).trim()) ? Number(f.get(k)) : -1);
-    net.send({ type: 'promo_new', code: f.get('code'), bonus: number('bonus'), min: number('min'), uses: number('uses'), ends: f.get('ends'), firstOnly: f.has('firstOnly') });
+    net.send({ type: 'promo_new', code: f.get('code'), bonus: parseUsd(f.get('bonus')), min: parseUsd(f.get('min')), uses: number('uses'), ends: f.get('ends'), firstOnly: f.has('firstOnly') });
   });
   el.querySelectorAll('[data-code]').forEach((box) => (box.onchange = () => net.send({ type: 'promo_switch', code: box.dataset.code, on: box.checked })));
   el.querySelectorAll('[data-link]').forEach((input) => (input.onfocus = () => input.select()));
@@ -1917,8 +1922,8 @@ function ageGate(declined = false) {
   gate.innerHTML = declined
     ? `<h2>18 and over only</h2><p>Crypto Chess is for adults, so you can’t play.</p><button data-back>Go back</button>`
     : `<div class="gate-art">${backdrop('play')}${scene('hero')}</div><h2>Welcome to Crypto Chess</h2>
-      <div class="gate-points"><span><img alt="" src="${PIECES.wN}">Chess with friends</span><span><img alt="" src="${starIcon}">Stars in the pot</span><span><img alt="" src="${giftArt}">Play money only</span></div>
-      <h3>Before you play</h3><ul class="terms">${terms({ cut, step: starsOf(step) }).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      <div class="gate-points"><span><img alt="" src="${PIECES.wN}">Chess with friends</span><span><img alt="" src="${starIcon}">Play dollars in the pot</span><span><img alt="" src="${trophyArt}">Play money only</span></div>
+      <h3>Before you play</h3><ul class="terms">${terms({ cut, minCut, step: starsOf(step) }).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
       <button class="primary big" data-yes autofocus>I’m over 18 and I accept</button><button data-no>Decline</button>`;
   gate.querySelector('[data-yes]')?.addEventListener('click', () => {
     save('rules2', true);
@@ -1951,7 +1956,7 @@ function showPlay() {
     <div class="row seg">${Object.entries(TIME_CONTROLS).map(([k, t]) => `<button data-tc="${k}" aria-pressed="${k === prefs.tc}">${t.label}</button>`).join('')}</div>
     ${whyCard(false)}
     ${net.available ? `<button class="primary big" data-quick>${net.blocked ? 'Play in Telegram' : 'Quick Play online'}</button>${net.blocked ? '' : '<button data-lobby>Create a game</button>'}` : ''}
-    <p class="muted">Every move adds to the pot and the winner takes it, less ${cut}%. You can lose your play stars.</p>
+    <p class="muted">Every move adds to the pot and the winner takes it, less ${cut}%. You can lose your play dollars.</p>
     <p class="muted">${net.available ? `Pairs you with a live player within 100 Elo${me ? ` of your ${me.rating}` : ''}.` : 'This copy has no game server, so it plays pass and play only.'}</p>
     ${online && !online.game.result ? '<button class="primary" data-return>Return to your online game</button>' : ''}
     ${localActive() && (mode !== 'local' || local.paused) ? '<button data-resume>Resume pass and play</button>' : ''}
@@ -2008,8 +2013,8 @@ function showResult() {
   const streak = mode === 'online' ? me?.streak : null;
   const d = openDialog('#modal', title, `<div class="result-art ${winner ? 'bright' : ''}">${scene(winner === 'w' ? 'winw' : winner === 'b' ? 'lose' : 'draw')}</div>
     <p class="how">${esc(resultText())}</p>
-    ${side && !aborted && !tourGame ? `<div class="prize ${gain < 0 ? 'minus' : ''}">${ICON(starIcon)}<b data-gain>${gain > 0 ? '+' : ''}${gain}</b></div>` : ''}
-    ${aborted || tourGame ? '' : `<p class="split">Pot ${pot?.pot ?? 0}, the game keeps ${pot?.cut ?? 0} · ${many(Math.ceil(g.moves.length / 2), 'move')}</p>`}
+    ${side && !aborted && !tourGame ? `<div class="prize ${gain < 0 ? 'minus' : ''}">${ICON(starIcon)}<b data-gain>${gain$(gain)}</b></div>` : ''}
+    ${aborted || tourGame ? '' : `<p class="split">Pot ${usd(pot?.pot ?? 0)}, the game keeps ${usd(pot?.cut ?? 0)} · ${many(Math.ceil(g.moves.length / 2), 'move')}</p>`}
     ${streak && (streak.wins > 1 || streak.days > 1) ? `<div class="chips">${streak.wins > 1 && won ? `<span><img alt="" src="${streakArt}"><b>${streak.wins}</b> wins in a row</span>` : ''}${streak.days > 1 ? `<span><img alt="" src="${dayArt}"><b>${streak.days}</b> day streak</span>` : ''}</div>` : ''}
     ${rank ? `<div class="rankup with-badge"><img alt="" src="${rankArt(rank.name)}"><div><b>${esc(rank.name)}</b><span>Elo ${rating} <em class="${change < 0 ? 'down' : 'up'}">${change >= 0 ? '+' : ''}${change}</em></span></div><i><u style="--to:${Math.min(1, rank.share)}"></u></i></div>` : ''}
     <button class="primary big" data-again>${tourGame ? 'Back to the tournament' : 'Play again'}</button>
@@ -2073,7 +2078,7 @@ initElo({
 });
 initOwnerTest({ net, notify, esc, rerender: () => tab === 'stars' && renderPage() }); // ownertest
 initTour({
-  net, esc, face, ICON, starIcon, big, notify, showTab,
+  net, esc, face, ICON, starIcon, big, money, notify, showTab,
   tab: () => tab,
   offset: () => offset,
   changed: () => {
@@ -2082,7 +2087,7 @@ initTour({
   },
 });
 initSocial({
-  net, esc, face, ICON, starIcon, big, notify, showTab, openDialog, openCreate,
+  net, esc, face, ICON, starIcon, big, money, notify, showTab, openDialog, openCreate,
   offset: () => offset,
   accepted: () => load('rules2', false),
   opponent: () => (online ? online.players[online.color === 'w' ? 'b' : 'w'].name : 'Your opponent'),
@@ -2091,8 +2096,6 @@ initSocial({
 $('#back').onclick = goBack;
 // Every button answers a press on phones that can.
 addEventListener('click', (e) => e.target.closest('button') && haptic('light'), true);
-hangLights($('#lights'));
-snow($('#snow'));
 addEventListener('keydown', (e) => {
   if (e.target !== document.body) return;
   if (e.key === 'ArrowLeft') go(ply() - 1);

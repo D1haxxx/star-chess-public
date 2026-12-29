@@ -6,6 +6,7 @@
 import { randomBytes } from 'node:crypto';
 import { MAX_CRYSTALS } from './arena.js';
 import { MIN_MOVES } from './top.js';
+import { usd, parseUsd } from '../shared/money.js';
 
 export const REWARD = 10;
 export const PERCENT = 5;
@@ -104,11 +105,11 @@ export class Referrals {
     if (first === 'on' || first === 'off') this.set({ on: first === 'on' });
     else if (first === 'percent' && (second === 'on' || second === 'off')) this.set({ percentOn: second === 'on' });
     else if (first) {
-      const stars = /^\d+$/.test(first) ? Number(first) : NaN;
-      if (!validReward(stars)) return 'Give a whole number from 1 to 1000, for example: /referral 10';
+      const stars = parseUsd(first);
+      if (!validReward(stars)) return 'Give an amount from $0.10 to $100 in steps of 10 cents, for example: /referral 1';
       this.set({ stars });
     }
     const { on, stars, percentOn, percent } = this.settings();
-    return `Stars for a new friend: ${on ? 'on' : 'off'}, ${stars} play stars each after their first real game.\n${percent}% of a friend's top ups: ${percentOn ? 'on' : 'off'}.\nChange with /referral 10, /referral on or off, /referral percent on or off.`;
+    return `Play money for a new friend: ${on ? 'on' : 'off'}, ${usd(stars)} each after their first real game.\n${percent}% of a friend's top ups: ${percentOn ? 'on' : 'off'}.\nChange with /referral 1, /referral on or off, /referral percent on or off.`;
   }
 }

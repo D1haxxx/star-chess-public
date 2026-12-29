@@ -1,3 +1,4 @@
+import { usd, parseUsd } from '../shared/money.js';
 // Play a friend, Play again, Top players of the week and Invite a friend.
 // main.js hands over what these screens share with the rest of the app.
 import { TIME_CONTROLS } from '../shared/game.js';
@@ -5,7 +6,7 @@ import { scene, backdrop } from './scene.js';
 import { shareToChat } from './telegram.js';
 import { moment } from './moments.js';
 import crownArt from './art/crown.webp';
-import giftArt from './art/gift.webp';
+import chestArt from './art/chest.webp';
 import trophyArt from './art/trophy.webp';
 
 let app = null; // { net, esc, face, ICON, starIcon, big, notify, showTab, openDialog, me, gameId, opponent, openCreate }
@@ -36,7 +37,7 @@ const long = (ms) => {
   return m >= 1440 ? `${Math.floor(m / 1440)}d ${Math.floor(m / 60) % 24}h` : m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 };
 const now = () => Date.now() + app.offset();
-const stars = (n) => `${app.ICON(app.starIcon)}${app.big(n)}`;
+const stars = (n) => `${app.ICON(app.starIcon)}${app.money(n)}`;
 
 function tick() {
   for (const el of document.querySelectorAll('[data-until]')) {
@@ -155,9 +156,9 @@ export function topPage(el) {
     <div class="page-art">${scene('trophy')}</div>
     <div class="card week"><div class="line"><span>This week ends in</span><b data-until="${t.ends}" data-long="1">${long(t.ends - now())}</b></div>
       <div class="line"><span>${mine}</span><b>${t.you.points} ${t.you.points === 1 ? 'win' : 'wins'}</b></div></div>
-    ${t.prizes ? `<div class="card"><b>Prizes in play stars</b><div class="prizes">
+    ${t.prizes ? `<div class="card"><b>Prizes in play dollars</b><div class="prizes">
       ${[0, 1, 2].map((i) => `<div class="p${i + 1}">${i === 0 ? `<img alt="" src="${crownArt}">` : `<img alt="" src="${trophyArt}">`}<span>${['1st', '2nd', '3rd'][i]}</span><b>${stars(t.prizes[i])}</b></div>`).join('')}</div>
-      <div class="line"><span>Places 4 to 10</span><b>${Math.min(...t.prizes.slice(3)) === Math.max(...t.prizes.slice(3)) ? `${stars(t.prizes[3])} each` : `${app.big(t.prizes[3])} to ${app.big(t.prizes[9])}`}</b></div>
+      <div class="line"><span>Places 4 to 10</span><b>${Math.min(...t.prizes.slice(3)) === Math.max(...t.prizes.slice(3)) ? `${stars(t.prizes[3])} each` : `${app.money(t.prizes[3])} to ${app.money(t.prizes[9])}`}</b></div>
       <p class="muted">Number 1 also wears the crown for a week.</p></div>` : ''}
     <div class="rank-list">${t.rows.length ? t.rows.map(player).join('') : '<div class="card empty"><p>No wins yet this week. Be the first.</p></div>'}</div>
     ${t.last.length ? `<h3>Last week</h3><div class="rank-list">${t.last.slice(0, 3).map(player).join('')}</div>` : ''}
@@ -177,11 +178,11 @@ export function invitePage(el) {
     return;
   }
   el.innerHTML = `<h2>Invite a friend</h2>
-    <div class="card hero invite-hero">${backdrop('gift')}${scene('gift')}</div>
+    <div class="card hero invite-hero">${scene('treasure')}</div>
     ${r.on ? `<div class="card both"><b>You both get ${stars(r.stars)}</b><span class="muted">after your friend's first game</span></div>` : ''}
     ${r.percentOn ? `<div class="card both"><b>You get ${r.percent}% of your friend's top ups</b><span class="muted">added by the game, not taken from them</span></div>` : ''}
     <div class="card">${r.link ? `${linkRow(r.link)}<button class="primary big" data-share>Share with a friend</button>` : '<p class="muted center">The link needs the Telegram bot.</p>'}</div>
-    <div class="card kpis two"><div><span>Friends joined</span><strong>${app.big(r.joined)}</strong></div><div><span>Played a game</span><strong>${app.big(r.rewarded)}</strong></div>${r.percentOn || r.earned ? `<div><span>Stars from top ups</span><strong>${app.big(r.earned)}</strong></div>` : ''}</div>
+    <div class="card kpis two"><div><span>Friends joined</span><strong>${app.big(r.joined)}</strong></div><div><span>Played a game</span><strong>${app.big(r.rewarded)}</strong></div>${r.percentOn || r.earned ? `<div><span>From top ups</span><strong>${app.money(r.earned)}</strong></div>` : ''}</div>
     ${r.history?.length ? `<div class="card ref-history">${r.history.slice(0, 5).map((h) => `<div><span class="muted">${new Date(h.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><b>+${stars(h.stars)}</b></div>`).join('')}</div>` : ''}
     <p class="muted center">Only new players count.</p>`;
   wireLink(el, r);
@@ -190,7 +191,7 @@ export function invitePage(el) {
 // The two doors on the Profile page.
 export const socialCards = () => `<div class="doors">
   <button class="door" data-go="top"><img alt="" src="${trophyArt}"><span><b>Most wins</b><small>${top ? `Ends in ${long(top.ends - now())}` : 'Weekly prizes'}</small></span></button>
-  ${referral && !referral.on && !referral.percentOn ? '' : `<button class="door" data-go="invite"><img alt="" src="${giftArt}"><span><b>Invite a friend</b><small>${referral ? (referral.on ? `${referral.stars} stars each` : `${referral.percent}% of top ups`) : 'Stars for you both'}</small></span></button>`}</div>`;
+  ${referral && !referral.on && !referral.percentOn ? '' : `<button class="door" data-go="invite"><img alt="" src="${chestArt}"><span><b>Invite a friend</b><small>${referral ? (referral.on ? `${usd(referral.stars)} each` : `${referral.percent}% of top ups`) : 'Money for you both'}</small></span></button>`}</div>`;
 
 export function openPage(name) {
   if (name === 'top') app.net.send({ type: 'top' });
@@ -206,17 +207,17 @@ export const refreshDoors = () => {
 /* ---------- owner switches ---------- */
 
 export const ownerSocialCards = (data) => `${data?.top ? `<form class="card why" data-topset><label class="check"><span><b>Weekly prizes</b></span><input type="checkbox" name="on" ${data.top.on ? 'checked' : ''}></label>
-    <label class="field"><span>Places 1 to 10</span><input type="text" name="prizes" inputmode="numeric" value="${data.top.prizes.join(' ')}"></label><button class="primary">Save</button></form>` : ''}
+    <label class="field"><span>Places 1 to 10, $</span><input type="text" name="prizes" inputmode="decimal" value="${data.top.prizes.map((n) => n / 10).join(' ')}"></label><button class="primary">Save</button></form>` : ''}
   ${data?.referral ? `<form class="card why" data-refset><label class="check"><span><b>Invite a friend</b></span><input type="checkbox" name="on" ${data.referral.on ? 'checked' : ''}></label>
-    <label class="field"><span>Play stars each</span><input type="text" name="stars" inputmode="numeric" maxlength="4" value="${data.referral.stars}"></label>
+    <label class="field"><span>Play dollars each</span><input type="text" name="stars" inputmode="decimal" maxlength="6" value="${data.referral.stars / 10}"></label>
     <label class="check"><span><b>${data.referral.percent}% of friends' top ups</b></span><input type="checkbox" name="percentOn" ${data.referral.percentOn ? 'checked' : ''}></label><button class="primary">Save</button></form>` : ''}`;
 
 export function wireOwnerSocial(el) {
   el.querySelector('[data-topset]')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const prizes = f.get('prizes').split(/[\s,]+/).filter(Boolean).map(Number);
-    if (prizes.length !== 10 || !prizes.every((n) => Number.isInteger(n) && n >= 0 && n <= 10_000)) return app.notify('Give ten whole numbers from 0 to 10000.');
+    const prizes = f.get('prizes').split(/\s+/).filter(Boolean).map(parseUsd);
+    if (prizes.length !== 10 || !prizes.every((n) => Number.isInteger(n) && n >= 0 && n <= 10_000)) return app.notify('Give ten amounts from $0 to $1,000.');
     app.net.send({ type: 'top_set', on: f.has('on'), prizes });
     document.activeElement?.blur();
     app.notify('Saved.');
@@ -224,8 +225,8 @@ export function wireOwnerSocial(el) {
   el.querySelector('[data-refset]')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const n = Number(f.get('stars'));
-    if (!Number.isInteger(n) || n < 1 || n > 1000) return app.notify('Give a whole number from 1 to 1000.');
+    const n = parseUsd(f.get('stars'));
+    if (!Number.isInteger(n) || n < 1 || n > 1000) return app.notify('Give an amount from $0.10 to $100.');
     app.net.send({ type: 'referral_set', on: f.has('on'), stars: n, percentOn: f.has('percentOn') });
     document.activeElement?.blur();
     app.notify('Saved.');
@@ -239,8 +240,8 @@ export function ownerAutoCard(auto, tours) {
   const zone = auto.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const toggle = (key, label) => `<label class="check"><span><b>${label}</b></span><input type="checkbox" data-auto="${key}" ${auto[key] ? 'checked' : ''}></label>`;
   return `<div class="card why" data-autocard><b>Automatic messages</b>
-    ${toggle('daily', 'Daily gift')}
-    <label class="field"><span>Daily gift time</span><select data-auto-hour>${Array.from({ length: 12 }, (_, i) => i + 9).map((h) => `<option value="${h}" ${h === auto.dailyHour ? 'selected' : ''}>${h}:00</option>`).join('')}</select></label>
+    ${auto.noDaily ? '' : `${toggle('daily', 'Daily gift')}
+    <label class="field"><span>Daily gift time</span><select data-auto-hour>${Array.from({ length: 12 }, (_, i) => i + 9).map((h) => `<option value="${h}" ${h === auto.dailyHour ? 'selected' : ''}>${h}:00</option>`).join('')}</select></label>`}
     ${toggle('wins', 'Most wins, on Mondays')}
     ${tours ? toggle('tour', 'Tournaments') : ''}
     <span class="muted">Times are ${app.esc(zone)}. Nothing goes at night, and a player gets at most one a day.</span></div>`;
@@ -288,7 +289,7 @@ export function onSocial(msg) {
       queueMicrotask(lookAtLink);
     }
     const p = msg.player?.prize;
-    if (p?.stars && !prizeSeen(p)) queueMicrotask(() => moment({ art: p.place === 1 ? crownArt : trophyArt, title: `+${app.big(p.stars)}`, sub: `Number ${p.place} last week`, to: '#wallet', ms: 2200 }));
+    if (p?.stars && !prizeSeen(p)) queueMicrotask(() => moment({ art: p.place === 1 ? crownArt : trophyArt, title: `+${app.money(p.stars)}`, sub: `Number ${p.place} last week`, to: '#wallet', ms: 2200 }));
     return false;
   }
   if (msg.type === 'invited') {
@@ -321,7 +322,7 @@ export function onSocial(msg) {
     top = msg;
     app.changed();
   } else if (msg.type === 'referral_bonus') {
-    app.notify(`+${app.big(msg.stars)} stars from a friend's top up.`);
+    app.notify(`+${app.money(msg.stars)} from a friend's top up.`);
     app.net.send({ type: 'referral' });
   } else if (msg.type === 'referral') {
     referral = msg;

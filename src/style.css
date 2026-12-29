@@ -1852,3 +1852,23 @@ body.onboard .dock { display: none; }
 #page[data-page="tour"] .page-art.slim { height: 104px; padding: 4px; flex: none; }
 #page[data-page="tour"] .page-art.slim + .card { padding-block: 8px; }
 [data-autocard] select { width: 100%; min-height: 44px; padding: 0 12px; font: inherit; color: inherit; background: #111216; border: 1px solid var(--edge); border-radius: 14px; }
+
+/* ========== chart night: price charts behind everything, no holiday dressing ========== */
+:root { --card: #1a2242; --card-2: #26315a; --edge: #7f9bff24; }
+html, html body { background-color: #0f1630; }
+html body::before, html body:not(.table)::before, html body.table::before { content: ""; position: fixed; inset: 0; height: auto; z-index: -1; pointer-events: none; opacity: .6; -webkit-mask: none; mask: none; background: linear-gradient(#202c55 2px, #0000 2px) 0 0 / 100% 44px, linear-gradient(90deg, #202c55 2px, #0000 2px) 0 0 / 49px 100%; }
+html #snow, html .lights, html .banner { display: none; }
+html .tabs::after, html .play::after { display: none; }
+html .big-tile.play, html .pair .big-tile.gift, html .pair .big-tile.open { background: #17213f; border: 2px solid #35467c; }
+html .big-tile.play::before { display: none; }
+html .none.windy, html .side-col .none.windy { background: linear-gradient(#141c3a, #202c55); }
+html .door { background: #17213f; border: 2px solid #35467c; }
+html .primary { background: #4ec96f; color: #0c2414; border: 2px solid #2a1206; box-shadow: 0 3px 0 #2a1206; }
+/* the pot sits in its own little chart */
+html body.table .potbar { min-width: 240px; justify-content: center; border: 2px solid #35467c; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20240%2074%22%3E%3Cg%20stroke%3D%22%232a1206%22%20stroke-width%3D%222%22%3E%3Cpath%20stroke-width%3D%223%22%20d%3D%22M16%2040V68M32%2036V58M48%2024V58M64%2022V46M176%2026V48M192%2016V46M208%2014V38M224%202V36%22/%3E%3Cg%20fill%3D%22%234ec96f%22%3E%3Cpath%20d%3D%22M11%2046h10v16H11zM43%2030h10v22H43zM59%2028h10v12H59zM187%2022h10v18h-10zM219%208h10v22h-10z%22/%3E%3C/g%3E%3Cg%20fill%3D%22%23e8615a%22%3E%3Cpath%20d%3D%22M27%2042h10v10H27zM171%2032h10v10h-10zM203%2020h10v12h-10z%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") center / 240px 70px no-repeat, #17213f; }
+/* your share is green, the other side red */
+html body.table .plaque .rail { background: #2a1206; }
+html body.table .plaque .rail .groove { background: #e8615a; }
+html body.table .plaque .rail .groove i, html body.table .plaque[data-side="b"] .rail .groove i { background: #4ec96f; box-shadow: none; }
+html body.table .plaque .rail strong { color: #fff; text-shadow: 0 1px 0 #2a1206, 0 0 3px #2a1206; }
+@media (max-width: 899px) and (orientation: portrait) { html #home .big-tile.play { height: clamp(220px, 42vh, 330px); min-height: 0; flex: none; } }

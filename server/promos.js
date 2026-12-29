@@ -1,3 +1,4 @@
+import { usd, parseUsd } from '../shared/money.js';
 // Promo codes: extra play stars on a top up. Only the owner makes them. No money is involved.
 export const CODE = /^[A-Z0-9_-]{3,24}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -20,8 +21,8 @@ export class Promos {
     code = cleanCode(code);
     const whole = (v, from, to) => Number.isInteger(v) && v >= from && v <= to;
     if (!CODE.test(code)) return 'A code is 3 to 24 letters, numbers, - or _.';
-    if (!whole(bonus, 1, 100_000)) return 'The bonus is a whole number of stars, 1 to 100,000.';
-    if (!whole(min, 0, 100_000)) return 'The smallest top up is a whole number, 0 to 100,000.';
+    if (!whole(bonus, 1, 100_000)) return 'The bonus is from $0.10 to $10,000, in steps of 10 cents.';
+    if (!whole(min, 0, 100_000)) return 'The smallest top up is from $0 to $10,000, in steps of 10 cents.';
     if (!whole(uses, 1, 1_000_000)) return 'The number of people is a whole number, 1 or more.';
     let until = null;
     if (ends) {
@@ -85,12 +86,12 @@ export class Promos {
 }
 
 export const describe = (p) =>
-  `+${p.bonus.toLocaleString('en-US')} stars${p.min ? ` on a top up of ${p.min.toLocaleString('en-US')} or more` : ' on a top up'}${p.firstOnly ? ', first top up only' : ''}`;
+  `+${usd(p.bonus)}${p.min ? ` on a top up of ${usd(p.min)} or more` : ' on a top up'}${p.firstOnly ? ', first top up only' : ''}`;
 
 // The owner's /promo command. `link` turns a code into its Telegram link.
 export function promoCommand(promos, args, link) {
   const line = (p) => `${p.code}: ${describe(p)}. Used by ${p.used} of ${p.uses}.${p.ends ? ` Ends ${new Date(p.ends).toISOString().slice(0, 10)}.` : ''}${p.active ? '' : ' OFF.'}\n${link(p.code)}`;
-  const help = 'To make a code:\n/promo CODE bonus smallest-top-up people [end date] [first]\nExample: /promo WELCOME 200 1000 50 2027-01-31 first\nTo stop or restart one: /promo off CODE or /promo on CODE';
+  const help = 'To make a code:\n/promo CODE bonus smallest-top-up people [end date] [first]\nExample (a $20 bonus on a top up of $100 or more): /promo WELCOME 20 100 50 2027-01-31 first\nTo stop or restart one: /promo off CODE or /promo on CODE';
   if (!args.length) return [...promos.list().slice(0, 15).map(line), help].join('\n\n');
   const [first, ...rest] = args;
   if (['on', 'off'].includes(first.toLowerCase()) && rest.length === 1) {
@@ -100,6 +101,6 @@ export function promoCommand(promos, args, link) {
   if (uses === undefined) return help;
   const firstOnly = extra.some((e) => e.toLowerCase() === 'first');
   const ends = extra.find((e) => e.toLowerCase() !== 'first') ?? '';
-  const error = promos.create({ code: first, bonus: Number(bonus), min: Number(min), uses: Number(uses), ends, firstOnly });
+  const error = promos.create({ code: first, bonus: parseUsd(bonus), min: parseUsd(min), uses: Number(uses), ends, firstOnly });
   return error ?? line(promos.get(first));
 }

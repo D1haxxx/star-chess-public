@@ -1,5 +1,6 @@
 // Game rules shared by the server (authoritative) and local pass-and-play.
 import { Chess } from 'chess.js';
+import { MIN_STAKE, MAX_STAKE } from './money.js';
 
 export const TIME_CONTROLS = {
   '1+0': { base: 60_000, inc: 0, label: '1 min' },
@@ -10,10 +11,11 @@ export const TIME_CONTROLS = {
 
 export const START_CRYSTALS = 100;
 
-// `step` is how much more each half-move holds than the one before, in quarter stars.
-// What the creator of an open game may choose each half-move to add, in quarter stars: 0.10 to 10 stars.
-export const STEPS = [0.4, 1, 2, 4, 8, 20, 40]; // the buttons
-export const stepOf = (stars) => (typeof stars === 'number' && stars >= 0.1 && stars <= 10 && cents(stars) === stars ? stars * 4 : null);
+// Amounts are in units of 10 play cents (see money.js), and `stars` in messages and code means those units.
+// `step` is how much more each half-move holds than the one before, in quarter units.
+// What the creator of an open game may choose each half-move to add: $0.01 to $5, in whole cents.
+export const STEPS = [0.4, 2, 10, 20, 40, 80, 200]; // the buttons: 1c, 5c, 25c, 50c, $1, $2, $5
+export const stepOf = (units) => (typeof units === 'number' && units >= MIN_STAKE && units <= MAX_STAKE && Math.round(units * 10) / 10 === units ? units * 4 : null);
 
 export function createGame(tc = '5+0', step = 1) {
   if (!Object.hasOwn(TIME_CONTROLS, tc)) tc = '5+0';
@@ -110,14 +112,14 @@ export function toPgn(game, white = 'White', black = 'Black') {
   return chess.pgn();
 }
 
-// The game's share in stars: the percentage, to the nearest 0.01, and at least `minimum` when there is a winner.
-export const cutOf = (quarters, percent) => (quarters > 0 && percent > 0 ? cents((quarters * percent) / 400) : 0);
+// The game's share: the percentage, to the nearest cent, and at least `minimum` when there is a winner.
+export const cutOf = (quarters, percent) => (quarters > 0 && percent > 0 ? Math.round((quarters * percent) / 40) / 10 : 0); // whole cents
 
 // Who gets what when a game ends. `stakes` are each side's quarter stars in the pot.
 // The winner takes the pot less the cut, a draw returns each stake less its percentage, an aborted game returns everything.
-// The demo cash out keeps a fee, rounded to hundredths like the game's cut. Play stars only.
+// The demo cash out keeps a fee, to the nearest cent like the game's cut. Play money only.
 export const cashOf = (amount, percent) => {
-  const fee = cents((amount * percent) / 100);
+  const fee = Math.round((amount * percent) / 10) / 10;
   return { amount, fee, net: cents(amount - fee) };
 };
 

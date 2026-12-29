@@ -1,7 +1,8 @@
-// TEMPORARY: the owner's payment tests, part of the Stars page. A test dollar balance, topped up with Telegram
+// TEMPORARY: the owner's payment tests, part of the Dollars page. A test dollar balance, topped up with Telegram
 // Stars or test coins and cashed out as test coins on Crypto Bot's test network.
 // The server checks that it is the owner (server/ownertest.js, where the list of what to remove is).
 import './ownertest.css';
+import coinArt from './art/dollar.webp';
 
 let app = null; // { net, notify, esc, rerender }
 let data = { payments: [], ton: null, cents: 0, note: '' };
@@ -26,24 +27,9 @@ const whole = (cents) => usd(cents).replace(/\.00$/, '');
 const price = (name) => data.ton?.usd?.[name]; // dollars for one coin now, or nothing
 const amountOf = (n) => Number(n.toFixed(4)).toString();
 
-// Drawn like the rest of the game: thick dark outline, flat colours, no gloss.
-const LINE = 'stroke="#0a1d36" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
-const sign = (x, y, k) => `<path transform="translate(${x} ${y}) scale(${k})" d="M6-6C4-11-8-11-8-5-8 1 8-1 8 5 8 11-4 11-8 6M0-14V14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
-const piece = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#31a2e6" ${LINE}/><circle cx="${x}" cy="${y}" r="${r * 0.68}" fill="#62c4f5" stroke="#1f6fc4" stroke-width="2.5"/>${sign(x, y, r / 29)}`;
-const stack = (x, y, count) => Array.from({ length: count }, (_, i) => `<path d="M${x - 17} ${y - i * 9}v6c0 4 8 7 17 7s17-3 17-7v-6" fill="#1f6fc4" ${LINE}/><ellipse cx="${x}" cy="${y - i * 9}" rx="17" ry="6.5" fill="#62c4f5" ${LINE}/>`).join('');
-const bag = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-11-22C-34-6-42 30-24 36-10 41 10 41 24 36 42 30 34-6 11-22Z" fill="#2a8fdc" ${LINE}/><path d="M-11-22-20-36q9 5 20-1 11 6 20 1l-9 14Z" fill="#62c4f5" ${LINE}/><path d="M-14-22H14" fill="none" stroke="#f4bd4f" stroke-width="6" stroke-linecap="round"/>${sign(0, 10, 1.15)}</g>`;
-const ART = [
-  piece(50, 42, 27),
-  `${stack(30, 64, 4)}${piece(64, 48, 23)}`,
-  `${stack(21, 66, 3)}${bag(56, 39, 0.9)}${piece(83, 62, 13)}`,
-];
-const HERO = `${stack(32, 70, 4)}${stack(160, 70, 3)}${bag(96, 44, 1.02)}${piece(58, 66, 14)}${piece(132, 66, 15)}`;
-const picture = (inner, cls, wide = 100) => `<svg class="${cls}" viewBox="0 0 ${wide} 84" aria-hidden="true">${inner}</svg>`;
-const TAB_ART = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 12 60 60">${piece(50, 42, 27)}</svg>`)}`;
-
 // The bottom bar's button for this page.
 export function ownerTab(button) {
-  button.querySelector('img').src = TAB_ART;
+  button.querySelector('img').src = coinArt;
   button.querySelector('span').textContent = 'Dollars';
 }
 
@@ -80,8 +66,8 @@ function topPart() {
   const p = payment();
   const open = way === 'stars' ? data.payments.filter((x) => !x.refunded) : [];
   return `${choice('data-xtop', ['Stars', 'TON', 'USDT'], way)}
-    <div class="packs">${PICKS.map((n, i) => `<button data-xpick="${n}" aria-pressed="${cents('top') === n * 100}">${picture(ART[i], 'art')}<strong>$${n}</strong></button>`).join('')}</div>
-    ${field('top', 'Your amount, $')}
+    <div class="xt-picks">${PICKS.map((n) => `<button data-xpick="${n}" aria-pressed="${cents('top') === n * 100}">$${n}</button>`).join('')}
+      <input type="text" inputmode="decimal" maxlength="7" autocomplete="off" data-xfield="top" aria-label="Your amount in dollars" placeholder="Other $" value="${app.esc(typed.top)}"></div>
     <button class="primary" data-xsend="pay" ${waiting || !p.ok ? 'disabled' : ''}>${p.label}</button>
     ${way !== 'stars' && data.ton?.waiting ? `<button data-xsend="check" ${off()}>Check payment</button>` : ''}
     ${note('top')}
@@ -124,8 +110,8 @@ function outPart() {
 
 // The owner's whole page, in place of the players' one.
 export function ownerPage() {
-  return `<h2>Dollars</h2>
-    <div class="card xt-money">${picture(HERO, 'xt-hero', 192)}<b>${usd(data.cents)}</b>
+  return `<h2>Test dollars</h2>
+    <div class="card xt-money"><img alt="" src="${coinArt}"><b>${usd(data.cents)}</b>
       <span class="xt-test">TON and USDT are test coins, worth nothing.</span></div>
     <div class="xt-box"><h3>Top up</h3><div class="card xt" data-xsection="top">${topPart()}</div></div>
     <div class="xt-box"><h3>Cash out</h3><div class="card xt" data-xsection="out">${outPart()}${note('out')}</div></div>`;

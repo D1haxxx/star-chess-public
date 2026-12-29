@@ -21,7 +21,7 @@ services:
       ELO_TEST: ${ELO_TEST:-on}
       CRYPTO_PAY_TOKEN: ${CRYPTO_PAY_TOKEN:-}
       # The least the game keeps from a game with a winner, in play stars (or CUT_PERCENT of the pot if that is more).
-      MIN_CUT: ${MIN_CUT:-5}
+      MIN_CUT_CENTS: ${MIN_CUT_CENTS:-5}
       PUBLIC_URL: ${PUBLIC_URL:-https://chess.d1ha.com}
       DATA_DIR: /data
       TRUST_PROXY: '1'

@@ -2,6 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
+import { usd } from '../shared/money.js';
 
 const font = fileURLToPath(new URL('./receipt/nunito-800.ttf', import.meta.url));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -10,14 +11,14 @@ const plain = (s) => [...String(s)].filter((c) => /[ -~\u00a0-\u024f\u0400-\u052
 export const when = (at) => `${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}, ${new Date(at).toISOString().slice(11, 16)} UTC`;
 
 const short = (name) => plain(name).slice(0, 24) || 'Player';
-const figure = (n) => n.toLocaleString('en-US');
+const figure = usd;
 const fees = ({ fee, net }) => (fee ? `Fee: ${figure(fee)}\nTo demo wallet: ${figure(net)}\n` : '');
 
 export const caption = ({ ref, amount, fee, net, at }) =>
-  `Crypto Chess cash out receipt\n${figure(amount)} play stars\n${fees({ fee, net })}Number: ${ref}\nDate: ${when(at)}\n\nPlay money. Nothing is paid out.`;
+  `Crypto Chess cash out receipt\n${figure(amount)} play money\n${fees({ fee, net })}Number: ${ref}\nDate: ${when(at)}\n\nPlay money. Nothing is paid out.`;
 
 export const checkCaption = ({ amount, number, players }) =>
-  `Crypto Chess welcome check ${number} of ${players}\n${amount} play stars for you.`;
+  `Crypto Chess welcome check ${number} of ${players}\n${usd(amount)} play money for you.`;
 
 export const receiptPng = ({ ref, amount, fee, net, at, name }) =>
   slip({ art: 'slip-cash', amount, rows: [...(fee ? [['Fee', figure(fee)], ['To demo wallet', figure(net)]] : []), ['Number', ref], ['Date', when(at)], ['Player', short(name)]], stamp: 'Play money. Nothing is paid out.' });
@@ -40,8 +41,8 @@ export function giftPng({ stars }) {
 
 // The yellow label with the star and the number. The ready-made pictures are drawn by this too.
 export function giftArt(stars) {
-  const number = Number(stars).toLocaleString('en-US');
-  const width = Math.round(176 + [...number].reduce((w, c) => w + (c === ',' ? 22 : 50), 0));
+  const number = usd(Number(stars));
+  const width = Math.round(176 + [...number].reduce((w, c) => w + (c === ',' || c === '.' ? 22 : 50), 0));
   return draw(1280, 720, `<image href="${picture('check-blank')}" width="1280" height="720"/>
     <rect x="56" y="546" width="${width}" height="112" rx="56" fill="#1c0a04"/>
     <rect x="56" y="538" width="${width}" height="112" rx="56" fill="#ffc938" stroke="#1c0a04" stroke-width="6"/>
@@ -54,7 +55,7 @@ function slip({ art, amount, rows, stamp }) {
   const text = (x, y, size, fill, value, anchor = 'middle') => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${esc(value)}</text>`;
   const many = rows.length > 3;
   return draw(1280, 720, `<image href="${picture(art)}" width="1280" height="720"/>
-    ${text(952, 268, 100, '#3a1d0b', amount.toLocaleString('en-US'))}${text(952, 308, 30, '#8a5a34', 'play stars')}
+    ${text(952, 268, 100, '#3a1d0b', usd(amount))}${text(952, 308, 30, '#8a5a34', 'play dollars')}
     <path d="M716 336h472" stroke="#c9a46a" stroke-width="3" stroke-dasharray="12 10"/>
     ${rows.map(([label, value], i) => { const y = many ? 384 + i * 39 : 396 + i * 58; return text(716, y, 29, '#8a5a34', label, 'start') + text(1188, y, 29, '#3a1d0b', value, 'end'); }).join('')}
     ${stamp ? `<rect x="716" y="566" width="472" height="58" rx="14" fill="none" stroke="#a8321e" stroke-width="4" stroke-dasharray="14 8"/>

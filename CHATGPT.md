@@ -2,7 +2,7 @@ Copy everything below the line into ChatGPT, and attach SETUP-COOLIFY.md.
 
 ---
 
-I want to host my Telegram chess game, Crypto Chess (play stars, not real money), on my own server that runs Coolify. The address is https://chess.d1ha.com. I am not technical. I have attached the setup file that came with the game. Please guide me through it.
+I want to host my Telegram chess game, Crypto Chess (play dollars, not real money), on my own server that runs Coolify. The address is https://chess.d1ha.com. I am not technical. I have attached the setup file that came with the game. Please guide me through it.
 
 Rules for you:
 - One step at a time. Tell me what to click or type, then wait until I say what I see.

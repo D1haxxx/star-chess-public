@@ -3,6 +3,7 @@
 // day to a player (a tournament reminder to someone who joined is not counted), never to someone who
 // sent /stop, and never twice: each job is written down before it is sent.
 import { weekOf, weekStart, qualifies } from './top.js';
+import { usd } from '../shared/money.js';
 
 export const DAY_STARTS = 9; // local hours between which messages may go
 export const DAY_ENDS = 21;
@@ -92,11 +93,11 @@ export class Auto {
     }
     const week = weekOf(now);
     // Monday, or Tuesday if the server was off; at the daily gift's hour when that is on, so this goes first.
-    if (s.wins && now < weekStart(week) + 2 * 86_400_000 && hour >= (s.daily ? s.dailyHour : 10) && this.done(`wins ${week}`)) {
+    if (s.wins && now < weekStart(week) + 2 * 86_400_000 && hour >= (s.daily && !this.daily.closed ? s.dailyHour : 10) && this.done(`wins ${week}`)) {
       const post = this.winsPost(now);
       if (post) await this.send('Most wins', post, this.players(), day);
     }
-    if (s.daily && hour >= s.dailyHour && this.done(`daily ${day}`)) {
+    if (s.daily && !this.daily.closed && hour >= s.dailyHour && this.done(`daily ${day}`)) {
       const post = this.posts().find((p) => p.kind === 'daily');
       if (post) await this.send('Daily gift', post, this.players(), day, (id) => this.taken(id));
     }
@@ -106,8 +107,8 @@ export class Auto {
     this.top.payDue(now);
     const view = this.top.view(null, now);
     if (!view.prizes) return null;
-    const last = view.last.slice(0, 3).map((r) => `${r.place}. ${r.name}, ${r.points} wins${r.prize ? `: ${r.prize} play stars` : ''}`).join('\n');
-    return { kind: 'top', button: 'See the table', query: 'go=top', text: `🏆 Most wins\n${last ? `Last week:\n${last}\n\n` : ''}A new week has started. Prizes: ${view.prizes.slice(0, 3).join(', ')} play stars, and more down to place 10.` };
+    const last = view.last.slice(0, 3).map((r) => `${r.place}. ${r.name}, ${r.points} wins${r.prize ? `: ${usd(r.prize)} play money` : ''}`).join('\n');
+    return { kind: 'top', button: 'See the table', query: 'go=top', text: `🏆 Most wins\n${last ? `Last week:\n${last}\n\n` : ''}A new week has started. Prizes: ${view.prizes.slice(0, 3).map(usd).join(', ')} play money, and more down to place 10.` };
   }
 
   // day: the local day this counts against, or null for a reminder, which is not counted.
@@ -138,9 +139,9 @@ export class Auto {
   menu(note = '') {
     const s = this.settings();
     const button = (key, on) => [`${NAMES[key]}: ${on ? 'ON, switch off' : 'off, switch on'}`, `auto:${key}:${on ? 'off' : 'on'}`];
-    const keys = this.tours ? ['daily', 'wins', 'tour'] : ['daily', 'wins'];
+    const keys = [...(this.daily.closed ? [] : ['daily']), 'wins', ...(this.tours ? ['tour'] : [])];
     return {
-      text: `${note ? `${note}\n\n` : ''}Automatic sending\nTime zone: ${s.zone ?? 'not set'}. Daily gift at ${s.dailyHour}:00. Nothing goes between ${DAY_ENDS}:00 and ${DAY_STARTS}:00.\nChange with /auto timezone +3 or /auto daily 18.`,
+      text: `${note ? `${note}\n\n` : ''}Automatic sending\nTime zone: ${s.zone ?? 'not set'}. ${this.daily.closed ? '' : `Daily gift at ${s.dailyHour}:00. `}Nothing goes between ${DAY_ENDS}:00 and ${DAY_STARTS}:00.\nChange with /auto timezone +3${this.daily.closed ? '' : ' or /auto daily 18'}.`,
       buttons: keys.map((k) => button(k, s[k])),
     };
   }

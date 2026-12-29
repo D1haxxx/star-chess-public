@@ -1,6 +1,7 @@
 // Most wins of the week. Play stars and a crown only: nothing to pay, nothing worth money.
 // A point is a win, but only one a day against the same player, so two friends cannot run it up.
 import { MAX_CRYSTALS } from './arena.js';
+import { usd, parseUsd } from '../shared/money.js';
 
 export const PRIZES = [300, 200, 150, 50, 50, 50, 50, 50, 50, 50]; // places 1 to 10
 export const NEEDED = 3; // a place takes this many wins, against this many different players
@@ -121,11 +122,11 @@ export class Top {
     const args = text.split(/[\s,]+/).filter(Boolean);
     if (args[0] === 'on' || args[0] === 'off') this.set({ on: args[0] === 'on' });
     else if (args.length) {
-      const prizes = args.map((v) => (/^\d+$/.test(v) ? Number(v) : NaN));
-      if (!validPrizes(prizes)) return 'Give ten whole numbers from 0 to 10000, for places 1 to 10, for example: /prizes 300 200 150 50 50 50 50 50 50 50';
+      const prizes = args.map(parseUsd);
+      if (!validPrizes(prizes)) return 'Give ten amounts from $0 to $1,000 in steps of 10 cents, for places 1 to 10, for example: /prizes 30 20 15 5 5 5 5 5 5 5';
       this.set({ prizes });
     }
     const { on, prizes } = this.settings();
-    return `Weekly prizes are ${on ? 'on' : 'off'}. Places 1 to 10: ${prizes.join(', ')} play stars. A place needs ${NEEDED} wins against ${NEEDED} different players; one win a day counts against the same player.\nChange with /prizes and ten numbers, or /prizes off, /prizes on.`;
+    return `Weekly prizes are ${on ? 'on' : 'off'}. Places 1 to 10: ${prizes.map(usd).join(', ')} play money. A place needs ${NEEDED} wins against ${NEEDED} different players; one win a day counts against the same player.\nChange with /prizes and ten amounts, or /prizes off, /prizes on.`;
   }
 }

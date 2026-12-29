@@ -78,7 +78,7 @@ function skip() {
 function startPage(el) {
   el.innerHTML = `<h2>Find your level</h2>
     <div class="card hero elo-hero">${backdrop('cups')}${scene('clock')}</div>
-    <div class="card elo-how"><p>3 short games against the computer, 10 moves each.</p><p class="muted">It sets the Elo you start at. Free, no stars.</p>
+    <div class="card elo-how"><p>3 short games against the computer, 10 moves each.</p><p class="muted">It sets the Elo you start at. Free, no money.</p>
       <button class="primary big" data-start>Start the test</button></div>
     <button class="elo-skip" data-elo-skip>Skip</button>`;
   el.querySelector('[data-start]').onclick = () => app.net.send({ type: 'elo_start' });
