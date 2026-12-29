@@ -15,16 +15,16 @@ const figure = usd;
 const fees = ({ fee, net }) => (fee ? `Fee: ${figure(fee)}\nTo demo wallet: ${figure(net)}\n` : '');
 
 export const caption = ({ ref, amount, fee, net, at }) =>
-  `Crypto Chess cash out receipt\n${figure(amount)} play money\n${fees({ fee, net })}Number: ${ref}\nDate: ${when(at)}\n\nPlay money. Nothing is paid out.`;
+  `Chessbuck cash out receipt\n${figure(amount)} play money\n${fees({ fee, net })}Number: ${ref}\nDate: ${when(at)}\n\nPlay money. Nothing is paid out.`;
 
 export const checkCaption = ({ amount, number, players }) =>
-  `Crypto Chess welcome check ${number} of ${players}\n${usd(amount)} play money for you.`;
+  `Chessbuck welcome check ${number} of ${players}\n${usd(amount)} play money for you.`;
 
 export const receiptPng = ({ ref, amount, fee, net, at, name }) =>
   slip({ art: 'slip-cash', amount, rows: [...(fee ? [['Fee', figure(fee)], ['To demo wallet', figure(net)]] : []), ['Number', ref], ['Date', when(at)], ['Player', short(name)]], stamp: 'Play money. Nothing is paid out.' });
 
 export const checkPng = ({ amount, number, players, at, name }) =>
-  slip({ art: 'slip-welcome', amount, rows: [['Check', `${number} of ${players}`], ['Date', when(at)], ['Player', short(name)]], stamp: 'Welcome to Crypto Chess' });
+  slip({ art: 'slip-welcome', amount, rows: [['Check', `${number} of ${players}`], ['Date', when(at)], ['Player', short(name)]], stamp: 'Welcome to Chessbuck' });
 
 // Words drawn on the pictures below go through this.
 const draw = (width, height, body) => new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Nunito" font-weight="800">${body}</svg>`,

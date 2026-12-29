@@ -91,7 +91,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     if (command === '/start') onChat(m.from.id);
     if (!mayPlay(m.from?.id)) return reply(m.chat.id, `This game is private. Your Telegram ID is ${m.from?.id}.`);
     if (command === '/unlimited') return onSecret(m.from?.id);
-    if (command === '/terms') return reply(m.chat.id, `Crypto Chess rules\n\n${terms({ cut, minCut, step, cashFee }).join('\n\n')}${hasGame ? `\n\nLicenses: ${new URL('/licenses', publicUrl).href}` : ''}`);
+    if (command === '/terms') return reply(m.chat.id, `Chessbuck rules\n\n${terms({ cut, minCut, step, cashFee }).join('\n\n')}${hasGame ? `\n\nLicenses: ${new URL('/licenses', publicUrl).href}` : ''}`);
     if (command === '/start') {
       const gift = m.text.match(/^\/start(?:@\w+)? gift_([A-Za-z0-9_-]{8,24})$/)?.[1];
       const answer = gift && onGift(m.from?.id, gift);
@@ -122,7 +122,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
         return onStart(m.from);
       }
       const button = hasGame && { reply_markup: { inline_keyboard: [[{ text: 'Play', style: 'success', web_app: { url: publicUrl } }]] } };
-      await reply(m.chat.id, 'Crypto Chess. Play chess with play dollars. Send /terms for the rules.', button || {});
+      await reply(m.chat.id, 'Chessbuck. Play chess with play dollars. Send /terms for the rules.', button || {});
       return onStart(m.from);
     }
   }
@@ -134,9 +134,9 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     await call('deleteWebhook', {});
     const extras = [
       hasGame && ['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: publicUrl } } }],
-      ['setMyCommands', { commands: [{ command: 'start', description: 'Play Crypto Chess' }, { command: 'terms', description: 'Read the rules' }, { command: 'stop', description: 'Stop news messages' }] }],
+      ['setMyCommands', { commands: [{ command: 'start', description: 'Play Chessbuck' }, { command: 'terms', description: 'Read the rules' }, { command: 'stop', description: 'Stop news messages' }] }],
       ['setMyShortDescription', { short_description: DESCRIPTION }],
-      ['setMyDescription', { description: `Crypto Chess. ${DESCRIPTION}` }], // the text on an empty chat
+      ['setMyDescription', { description: `Chessbuck. ${DESCRIPTION}` }], // the text on an empty chat
     ];
     for (const [method, params] of extras.filter(Boolean)) {
       try {
@@ -308,7 +308,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
   }
 
   // Tells a creator that their friend is ready, so they can come back.
-  const friendWaiting = (chatId, name) => reply(chatId, `${name} is ready to play your game. Open Crypto Chess to start it.`,
+  const friendWaiting = (chatId, name) => reply(chatId, `${name} is ready to play your game. Open Chessbuck to start it.`,
     hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play now', style: 'success', web_app: { url: publicUrl } }]] } } : {});
 
   // The profile picture, for players whose app did not hand one over. Null when it is private.

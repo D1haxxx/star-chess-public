@@ -105,7 +105,7 @@ export function toPgn(game, white = 'White', black = 'Black') {
   const chess = replay(game.moves);
   const r = game.result;
   const score = !r ? '*' : r.winner === 'w' ? '1-0' : r.winner === 'b' ? '0-1' : r.reason === 'aborted' ? '*' : '1/2-1/2';
-  chess.setHeader('Event', 'Crypto Chess');
+  chess.setHeader('Event', 'Chessbuck');
   chess.setHeader('White', white);
   chess.setHeader('Black', black);
   chess.setHeader('Result', score);

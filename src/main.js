@@ -426,9 +426,9 @@ const ERRORS = {
   offer_gone: 'That game is gone. Pick another.',
   bad_stake: 'Choose from $0.01 to $5 a move.',
   draw_wait: 'You can offer a draw again in a few moves.',
-  telegram_only: 'Open Crypto Chess from your Telegram bot to show your name and photo and play online.',
+  telegram_only: 'Open Chessbuck from your Telegram bot to show your name and photo and play online.',
   sign_in_failed: 'Telegram sign in failed: this game is connected to a different bot than the one you opened it from.',
-  session_expired: 'Your Telegram session has expired. Close Crypto Chess and open it again from the bot.',
+  session_expired: 'Your Telegram session has expired. Close Chessbuck and open it again from the bot.',
   not_confirmed: 'Confirm that you are over 18 first.',
   too_many_accounts: 'Too many new accounts from this network. Try again in an hour.',
 };
@@ -709,7 +709,7 @@ function onMessage(msg) {
   } else if (msg.type === 'cancelled') {
     searching = null;
   } else if (msg.type === 'replaced') {
-    notify('Crypto Chess was opened in another tab. Online play continues there.');
+    notify('Chessbuck was opened in another tab. Online play continues there.');
   } else if (msg.type === 'error') {
     if (['telegram_only', 'session_expired', 'sign_in_failed', 'private'].includes(msg.code)) {
       net.blocked = msg.code;
@@ -1920,8 +1920,8 @@ function ageGate(declined = false) {
     document.body.append(gate);
   }
   gate.innerHTML = declined
-    ? `<h2>18 and over only</h2><p>Crypto Chess is for adults, so you can’t play.</p><button data-back>Go back</button>`
-    : `<div class="gate-art">${backdrop('play')}${scene('hero')}</div><h2>Welcome to Crypto Chess</h2>
+    ? `<h2>18 and over only</h2><p>Chessbuck is for adults, so you can’t play.</p><button data-back>Go back</button>`
+    : `<div class="gate-art">${backdrop('play')}${scene('hero')}</div><h2>Welcome to Chessbuck</h2>
       <div class="gate-points"><span><img alt="" src="${PIECES.wN}">Chess with friends</span><span><img alt="" src="${starIcon}">Play dollars in the pot</span><span><img alt="" src="${trophyArt}">Play money only</span></div>
       <h3>Before you play</h3><ul class="terms">${terms({ cut, minCut, step: starsOf(step) }).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
       <button class="primary big" data-yes autofocus>I’m over 18 and I accept</button><button data-no>Decline</button>`;

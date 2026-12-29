@@ -280,7 +280,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     const name = bot?.status().username;
     const link = name ? `https://t.me/${name}?start=ref_${code}` : null;
     const gift = view.on ? ` We each get ${usd(view.stars)} play money after your first game.` : '';
-    const text = `Play chess with me at Crypto Chess.${gift}`;
+    const text = `Play chess with me at Chessbuck.${gift}`;
     return { ...view, link, share: link && `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}` };
   };
   const friendLink = (code) => {
@@ -291,7 +291,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   const inviteState = (invite) => {
     if (!invite) return null;
     const link = friendLink(invite.code);
-    const text = `Play me at Crypto Chess: ${usd(invite.stars)} play money a move.`;
+    const text = `Play me at Chessbuck: ${usd(invite.stars)} play money a move.`;
     return { code: invite.code, tc: invite.tc, stars: invite.stars, expires: invite.expires, link,
       share: link && `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`, waiting: !!invite.guest };
   };
@@ -696,12 +696,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const host = process.env.HOST || '127.0.0.1';
   startServer({ port, host }).then(
     ({ close }) => {
-      console.log(`Crypto Chess is running at http://localhost:${port}  (Ctrl+C to stop)`);
+      console.log(`Chessbuck is running at http://localhost:${port}  (Ctrl+C to stop)`);
       // Stop cleanly when the container is stopped or redeployed.
       for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => close().then(() => process.exit(0)));
     },
     (e) => {
-      console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. Is Crypto Chess already running?` : e);
+      console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. Is Chessbuck already running?` : e);
       process.exit(1);
     },
   );

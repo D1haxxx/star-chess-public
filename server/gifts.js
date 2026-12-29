@@ -21,7 +21,7 @@ export function banner(kind) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Nunito" font-weight="800">
     <rect width="1280" height="720" fill="#5a2c12"/>
     ${star(1050, 250, 1.7, 14)}${star(1150, 520, 0.8, -18)}${star(900, 570, 0.6, 9)}
-    <text x="90" y="130" font-size="44" fill="#ffd75a" letter-spacing="6">CRYPTO CHESS</text>
+    <text x="90" y="130" font-size="44" fill="#ffd75a" letter-spacing="6">CHESSBUCK</text>
     <text x="86" y="400" font-size="132" fill="#ffe9c4">NEWS</text>
   </svg>`;
   return { bytes: new Resvg(svg, { font: { fontFiles: [font], loadSystemFonts: false, defaultFontFamily: 'Nunito' } }).render().asPng(), type: 'image/png', name: `${kind}.png` };
