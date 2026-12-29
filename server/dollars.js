@@ -5,7 +5,7 @@
 
 // What one Star is worth to a bot's developer when withdrawn: about $0.013 (checked December 2026).
 export const STAR_USD = 0.013;
-export const starCents = (stars) => Math.round(stars * STAR_USD * 100);
+export const starCents = (stars) => Math.floor(stars * STAR_USD * 100 + 1e-9);
 export const usd = (cents) => `${cents < 0 ? '−' : ''}$${(Math.abs(cents) / 100).toFixed(2)}`;
 
 export function dollars(store) {

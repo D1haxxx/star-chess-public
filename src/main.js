@@ -37,7 +37,7 @@ import { terms, PLAY_MONEY } from '../shared/terms.js';
 import { PLACEMENT_GAMES, RANKS, standing, isPlacing, gamesPlayed, rankName } from '../shared/rank.js';
 import { initSocial, onSocial, myInvite, createFriend, friendPage, topPage, invitePage, socialCards, openPage, refreshDoors, askRematch, crownMark, ownerSocialCards, wireOwnerSocial, ownerAutoCard, wireOwnerAuto, lookAtLink } from './social.js';
 import { initTour, onTour, tourCard, tourPage, tourKey, askTour, ownerTourCard, wireOwnerTour, toursOn } from './tour.js';
-import { initOwnerTest, onOwnerTest, askOwnerTest, ownerTopUp, ownerCashOut, demoHidden, wireOwnerTest } from './ownertest.js'; // ownertest
+import { initOwnerTest, onOwnerTest, askOwnerTest, ownerPage, ownerTab, wireOwnerTest } from './ownertest.js'; // ownertest
 import { initElo, onElo, eloPage, offerElo } from './elotest.js';
 import { initTelegram, initData, backButton, haptic, shareToChat } from './telegram.js';
 
@@ -81,6 +81,7 @@ let me = null; // server profile
 let cut = 5; // percent of the pot the game keeps, set by the server
 let minCut = 5; // and at least this many stars from a game with a winner
 let isOwner = false;
+let dollarsTab = false; // ownertest: the owner's bottom button opens the dollars page, the stars chip the usual one
 let telegramId = null;
 let ownerStats = null;
 let welcomeState = null;
@@ -714,7 +715,7 @@ function onMessage(msg) {
     }
     if (msg.code === 'need_star') {
       searching = null;
-      notify('You need 1 game star to start an online match.', [['Get stars', () => showTab('stars')]]);
+      notify('You need 1 game star to start an online match.', [['Get stars', () => { dollarsTab = false; showTab('stars'); }]]);
     } else if (ERRORS[msg.code]) notify(ERRORS[msg.code]);
   } else if (msg.type === 'game') {
     onSnapshot(msg);
@@ -1579,18 +1580,21 @@ function renderTabs() {
       const b = document.createElement('button');
       b.dataset.tab = key;
       b.innerHTML = `<img alt="" src="${art}"><span>${label}</span>`;
-      b.onclick = () => showTab(key);
+      b.onclick = () => { dollarsTab = key === 'stars'; showTab(key); }; // ownertest
       el.append(b);
     }
     $('#me-btn').innerHTML = `<img alt="" src="${meArt}">`;
     $('#me-btn').onclick = () => showTab('profile');
   }
   for (const b of el.querySelectorAll('button')) {
-    b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
+    const away = isOwner && !dollarsTab && b.dataset.tab === 'stars'; // ownertest: the usual Stars page is not the dollars one
+    b.setAttribute('aria-current', b.dataset.tab === tab && !away ? 'page' : 'false');
+    if (isOwner && b.dataset.tab === 'stars') ownerTab(b); // ownertest
   }
   const index = Object.keys(TABS).indexOf(tab);
-  el.dataset.at = index < 0 ? '' : index;
-  if (index >= 0) el.style.setProperty('--at', index);
+  const lit = index >= 0 && !(isOwner && !dollarsTab && tab === 'stars'); // ownertest
+  el.dataset.at = lit ? index : '';
+  if (lit) el.style.setProperty('--at', index);
   $('#me-btn').setAttribute('aria-current', tab === 'profile' ? 'page' : 'false');
 }
 
@@ -1739,6 +1743,7 @@ function ownerCard() {
 const account = () => (me ? cents(me.crystals - (online ? held(online.game, online.color) : 0)) : wallet('w'));
 
 function starsPage(el) {
+  if (isOwner && dollarsTab) { el.innerHTML = ownerPage(); wireOwnerTest(el); return; } // ownertest
   const rows = [
     ...(me ? [['Online', online$()]] : []),
     ...(SOLO ? [['Pass and play, White', wallet('w')], ['Pass and play, Black', wallet('b')]] : []),
@@ -1757,17 +1762,15 @@ function starsPage(el) {
     <div class="card hero">${scene('treasure')}<strong>${big(me ? online$() : wallet('w'))}</strong></div>
     <div class="card">${rows.map(([k, v]) => `<div class="line"><span>${k}</span><b>${ICON(starIcon)} ${big(v)}</b></div>`).join('')}<div class="line"><span>In the pot now</span><b>${ICON(starIcon)} ${pot}</b></div></div>
     ${promoCard()}
-    ${isOwner ? '<div class="xt-box">' : ''}${ownerTopUp(isOwner)}
-    <h3 ${demoHidden(isOwner)}>Top up (demo, free)</h3>
-    <div class="packs" ${demoHidden(isOwner)}>${PACKS.map(([amount, name, art]) => `<button data-pack="${amount}"><img class="art" alt="" src="${art}">
-      <strong>${amount.toLocaleString('en-US')}</strong><em>Free</em></button>`).join('')}</div>${isOwner ? '</div><div class="xt-box">' : ''}
-    ${ownerCashOut(isOwner)}
-    <h3 ${demoHidden(isOwner)}>Cash out (demo)</h3>
-    <div class="card cash" ${demoHidden(isOwner)}>
+    <h3>Top up (demo, free)</h3>
+    <div class="packs">${PACKS.map(([amount, name, art]) => `<button data-pack="${amount}"><img class="art" alt="" src="${art}">
+      <strong>${amount.toLocaleString('en-US')}</strong><em>Free</em></button>`).join('')}</div>
+    <h3>Cash out (demo)</h3>
+    <div class="card cash">
       <label class="field"><span>Whole play stars, up to ${most.toLocaleString('en-US')}</span><input type="text" inputmode="numeric" maxlength="9" data-amount value="${esc(typed)}" ${blocked ? 'disabled' : ''}></label>
       <button class="primary" data-cashout ${blocked || !most ? 'disabled' : ''}>Cash out</button>
-      <span class="muted">${blocked ? 'Finish your game first.' : `Fee ${feeOf()}% · demo, nothing is paid out`}</span></div>${isOwner ? '</div>' : ''}
-    <div class="card" ${demoHidden(isOwner)}><div class="line"><span>Demo wallet</span><b>${ICON(starIcon)} ${total.toLocaleString('en-US')}</b></div>${history.length
+      <span class="muted">${blocked ? 'Finish your game first.' : `Fee ${feeOf()}% · demo, nothing is paid out`}</span></div>
+    <div class="card"><div class="line"><span>Demo wallet</span><b>${ICON(starIcon)} ${total.toLocaleString('en-US')}</b></div>${history.length
       ? history.map((h) => `<div class="line entry"><span><b>${esc(h.ref)}</b><span class="muted">${new Date(h.at).toLocaleDateString()} · fee ${(h.fee ?? 0).toLocaleString('en-US')}</span></span><b>${(h.net ?? h.amount).toLocaleString('en-US')}</b></div>`).join('')
       : ''}</div>`;
   el.querySelector('[data-promo]')?.addEventListener('submit', (e) => {
@@ -1775,7 +1778,6 @@ function starsPage(el) {
     const code = e.target.querySelector('input').value.trim();
     if (code) net.send({ type: 'promo', code });
   });
-  wireOwnerTest(el); // ownertest
   el.querySelector('[data-cashout]').onclick = () => {
     const input = el.querySelector('[data-amount]');
     const amount = Number(input.value.trim());
@@ -2059,7 +2061,7 @@ function offerDraw() {
 
 /* ---------- start ---------- */
 
-$('#wallet').onclick = () => showTab('stars');
+$('#wallet').onclick = () => { dollarsTab = false; showTab('stars'); };
 $('#back').innerHTML = ICON(prevIcon);
 initElo({
   net, notify,

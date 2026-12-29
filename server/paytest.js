@@ -6,6 +6,9 @@
 import { dollars, starCents, usd } from './dollars.js';
 
 const PAYLOAD = 'paytest';
+const ours = (payload) => /^paytest(:\d+)?$/.test(payload ?? '');
+// The dollars a payment gives: what was asked for, never more than its Stars are worth.
+const centsFor = (payload, stars) => Math.min(Number(payload.split(':')[1]) || starCents(stars), starCents(stars));
 export const MAX_STARS = 1000;
 
 export function payTest({ store, isOwner, call, reply, log = console }) {
@@ -16,15 +19,17 @@ export function payTest({ store, isOwner, call, reply, log = console }) {
   const many = (n) => `${n} Telegram Star${n === 1 ? '' : 's'}`;
 
   // What the app shows. Telegram's charge ids stay here; the app names a payment by its number.
-  const payments = () => list().map((p, id) => ({ id, stars: amountOf(p), at: p.at, refunded: p.refunded }));
+  const payments = () => list().map((p, id) => ({ id, stars: amountOf(p), cents: p.cents ?? starCents(p.diamonds ?? 0), at: p.at, refunded: p.refunded }));
 
   // A link that opens Telegram's payment window inside the app.
-  async function invoice(stars) {
+  // "asked" is the dollar amount chosen, in cents. Whole Stars can be worth a cent more; the payment gives what was asked.
+  async function invoice(stars, asked) {
     if (!Number.isInteger(stars) || stars < 1 || stars > MAX_STARS) return { note: `Choose 1 to ${MAX_STARS} Telegram Stars.` };
+    const cents = Number.isInteger(asked) && asked > 0 && asked <= starCents(stars) ? asked : starCents(stars);
     try {
       const link = await call('createInvoiceLink', {
-        title: 'Test top up', description: `${many(stars)} converted to ${usd(starCents(stars))} of test balance, to try payments. Refundable.`,
-        payload: PAYLOAD, provider_token: '', currency: 'XTR', prices: [{ label: 'Test', amount: stars }],
+        title: 'Test top up', description: `${many(stars)} converted to ${usd(cents)} of test balance, to try payments. Refundable.`,
+        payload: `${PAYLOAD}:${cents}`, provider_token: '', currency: 'XTR', prices: [{ label: 'Test', amount: stars }],
       });
       return { link };
     } catch (e) {
@@ -71,7 +76,7 @@ export function payTest({ store, isOwner, call, reply, log = console }) {
   // Resolves to true when the update was about the test and nothing else should look at it.
   async function update({ message: m, callback_query: pressed, pre_checkout_query: checkout }) {
     if (checkout) {
-      const ok = isOwner(checkout.from?.id) && checkout.invoice_payload === PAYLOAD && checkout.currency === 'XTR'
+      const ok = isOwner(checkout.from?.id) && ours(checkout.invoice_payload) && checkout.currency === 'XTR'
         && checkout.total_amount >= 1 && checkout.total_amount <= MAX_STARS;
       // Telegram waits ten seconds for this answer and charges nothing without it.
       await call('answerPreCheckoutQuery', { pre_checkout_query_id: checkout.id, ok, ...(!ok && { error_message: 'This payment is not available.' }) })
@@ -89,10 +94,11 @@ export function payTest({ store, isOwner, call, reply, log = console }) {
     if (paid) {
       // Always recorded, so that it can always be refunded.
       const all = list();
-      if (paid.invoice_payload === PAYLOAD && !all.some((p) => p.charge === paid.telegram_payment_charge_id)) {
-        save([...all, { user: m.from.id, charge: paid.telegram_payment_charge_id, stars: paid.total_amount, cents: starCents(paid.total_amount), at: Date.now(), refunded: false }]);
-        wallet.add(starCents(paid.total_amount));
-        await reply(m.chat.id, { text: `The payment worked: ${many(paid.total_amount)} received, ${usd(starCents(paid.total_amount))} added to your test balance. It is not play stars.`, buttons: [['Refund', 'paytest:refund']] });
+      if (ours(paid.invoice_payload) && !all.some((p) => p.charge === paid.telegram_payment_charge_id)) {
+        save([...all, { user: m.from.id, charge: paid.telegram_payment_charge_id, stars: paid.total_amount, cents: centsFor(paid.invoice_payload, paid.total_amount), at: Date.now(), refunded: false }]);
+        const cents = centsFor(paid.invoice_payload, paid.total_amount);
+        wallet.add(cents);
+        await reply(m.chat.id, { text: `The payment worked: ${many(paid.total_amount)} received, ${usd(cents)} added to your test balance. It is not play stars.`, buttons: [['Refund', 'paytest:refund']] });
       }
       return true;
     }

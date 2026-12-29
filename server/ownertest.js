@@ -18,11 +18,11 @@ export function ownerTest({ store, bot, ton = tonTest({ store }) }) {
     switch (m.type) {
       case 'test_state': return reply();
       case 'test_stars_buy': {
-        const made = bot?.pay ? await bot.pay.invoice(m.stars) : { note: 'The bot is not connected.' };
+        const made = bot?.pay ? await bot.pay.invoice(m.stars, m.cents) : { note: 'The bot is not connected.' };
         return stars(made.note, made.link);
       }
       case 'test_stars_refund': return stars(bot?.pay ? await bot.pay.refund(Number(m.id)) : 'The bot is not connected.');
-      case 'test_ton_topup': return reply(await ton.topUp(m.amount, m.coin));
+      case 'test_ton_topup': return reply(await ton.topUp(m.amount, m.coin, m.price));
       case 'test_ton_withdraw': return reply(await ton.withdraw(m.amount, m.coin, userId, m.price));
       case 'test_ton_check': return reply(await ton.check());
       default: return null;

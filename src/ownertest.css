@@ -1,25 +1,29 @@
 /* TEMPORARY: goes away with src/ownertest.js. */
-.page[data-page="stars"] [hidden] { display: none !important; }
 .xt-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .xt-row button { padding: 0 4px; font-size: 13.5px; white-space: nowrap; }
-.xt-row button[aria-pressed="true"] { background: var(--gem); color: var(--gem-ink); }
 .xt p { margin: 0; }
 .xt .line b { text-align: right; }
 .xt-note { padding: 9px 12px; border-radius: 14px; background: #101116; border: 1px solid #31a2e666; font-size: 13px; overflow-wrap: anywhere; }
-.xt-test { color: #9fd9ff; font-size: 12.5px; text-align: center; border: 1px dashed #31a2e699; border-radius: 14px; padding: 7px 10px; }
 .line button.xt-small { min-height: 36px; padding: 0 14px; }
 .page[data-page="stars"].xt-still > * { animation: none !important; }
 .xt-box { display: flex; flex-direction: column; gap: 12px; min-width: 0; break-inside: avoid; }
-.page .xt .packs button { border: 2px solid var(--edge); padding: 8px 4px 9px; }
-.page .xt .packs button[aria-pressed="true"] { border-color: var(--gem); box-shadow: 0 0 0 2px var(--gem); }
-.xt-money { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.xt-money b { font-size: 22px; }
-.xt [data-xquote] { display: flex; flex-direction: column; gap: 8px; }
-.xt .packs span { font-size: 12.5px; }
-.xt .xt-get { font-weight: 800; }
-.xt .xt-get:empty { display: none; }
-/* Blue, in place of the game's gold, in these two sections only. */
+.xt-box [data-xquote] { display: flex; flex-direction: column; gap: 8px; }
+.xt-money { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.xt-hero { width: 100%; max-width: 200px; height: auto; }
+.xt-money b { font-size: 44px; font-weight: 800; line-height: 1.1; }
+.xt-test { color: #9fd9ff; font-size: 12.5px; }
+/* Blue, in place of the game's gold, on this page only. */
 .page .xt { --gem: #31a2e6; --gem-ink: #061a33; }
+.page .xt .xt-row button[aria-pressed="true"] { background: var(--gem); color: var(--gem-ink); }
+.page .xt .packs button { border: 2px solid var(--edge); padding: 8px 4px; background: radial-gradient(90% 70% at 50% 15%, #123a5e, var(--card) 80%); }
+.page .xt .packs button[aria-pressed="true"] { border-color: var(--gem); box-shadow: 0 0 0 2px var(--gem); }
+.page .xt .packs strong { font-size: 24px; }
 .page .xt button.primary { background: var(--gem); color: var(--gem-ink); border-color: transparent; box-shadow: 0 4px 0 #14558f, 0 8px 18px #31a2e640; }
 .page .xt button.primary:disabled { box-shadow: 0 4px 0 #14558f; }
 .page .xt input:focus, .page .xt input:focus-visible, .page .xt button:focus-visible { outline-color: var(--gem); border-color: var(--gem); }
+/* The play stars chip stays out of sight while the dollars page is open. */
+body:has(.page[data-page="stars"]:not([hidden]) .xt-money) #wallet { visibility: hidden; }
+/* On a wide screen the balance runs across both columns, so Top up and Cash out start level. */
+.page[data-page="stars"] > .xt-money { column-span: all; }
+/* Short screens: a smaller picture, so the amounts show without scrolling. */
+@media (max-height: 700px) { .xt-hero { max-width: 104px; } .xt-money b { font-size: 30px; } .page .xt-money { padding-block: 6px; } }
