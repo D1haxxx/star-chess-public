@@ -1,19 +1,23 @@
-// TEMPORARY: the owner's payment tests, part of the Stars page. test diamonds, bought with
-// Telegram Stars or test coins and cashed out as test coins on Crypto Bot's test network.
+// TEMPORARY: the owner's payment tests, part of the Stars page. A test dollar balance, topped up with Telegram
+// Stars or test coins and cashed out as test coins on Crypto Bot's test network.
 // The server checks that it is the owner (server/ownertest.js, where the list of what to remove is).
 import './ownertest.css';
-import gemArt from './art/diamond.webp';
+import pileArt from './art/pile.webp';
+import sackArt from './art/sack.webp';
+import chestArt from './art/chest.webp';
 
 let app = null; // { net, notify, esc, rerender }
-let data = { payments: [], ton: null, diamonds: 0, note: '' };
+let data = { payments: [], ton: null, cents: 0, note: '' };
 let way = 'stars'; // what the top up is paid with: Stars, TON or USDT
 let coin = 'TON';
 let confirming = false;
 let noteIn = 'top'; // the section the last answer belongs to
 let waiting = false;
-const typed = { stars: '', ton: '', out: '100' }; // numbers of diamonds, kept while the page redraws; nothing is chosen to buy
-const PICKS = [100, 500, 1000];
+const typed = { stars: '', ton: '', out: '' }; // Stars, coins and dollars, kept while the page redraws; nothing is chosen
+const PICKS = { stars: [100, 500, 1000], TON: [1, 5, 10], USDT: [10, 50, 100] };
+const ART = [pileArt, sackArt, chestArt];
 const MAX_STARS = 1000; // server/paytest.js
+const STAR_USD = 0.013; // server/dollars.js
 
 export const initOwnerTest = (ctx) => { app = ctx; };
 export const askOwnerTest = () => {
@@ -24,7 +28,7 @@ export const askOwnerTest = () => {
 const coinData = (name = coin) => data.ton?.coins.find((c) => c.coin === name);
 
 
-const field = (name, label) => `<label class="field"><span>${label}</span><input type="text" inputmode="numeric" maxlength="6" autocomplete="off" data-xfield="${name}" value="${app.esc(typed[name])}"></label>`;
+const field = (name, label) => `<label class="field"><span>${label}</span><input type="text" inputmode="decimal" maxlength="7" autocomplete="off" data-xfield="${name}" value="${app.esc(typed[name])}"></label>`;
 const off = () => (waiting ? 'disabled' : '');
 const check = () => `<button data-xsend="check" ${off()}>Check payment</button>`;
 const TEST = '<p class="xt-test">TON and USDT here are test coins, worth nothing.</p>';
@@ -32,48 +36,46 @@ const choice = (attr, options, on) => `<div class="xt-row">${options.map(([key, 
 const COINS = [['TON', 'TON'], ['USDT', 'USDT']];
 const note = (section) => (noteIn !== section ? '' : waiting ? '<p class="xt-note">Working…</p>' : data.note ? `<p class="xt-note">${app.esc(data.note)}</p>` : '');
 
-// The diamond with the rook (from star-chess-logo/diamond/), alone or heaped.
-const gem = (x, y, k) => `<image href="${gemArt}" x="${x - 46 * k}" y="${y - 46 * k}" width="${92 * k}" height="${92 * k}"/>`;
-const GEMS = [[[50, 40, 0.86]], [[50, 28, 0.58], [30, 50, 0.58], [70, 50, 0.58]], [[50, 20, 0.44], [33, 36, 0.46], [67, 36, 0.46], [19, 55, 0.46], [81, 55, 0.46], [50, 56, 0.5]]];
-const picture = (i, cls) => `<svg class="${cls}" viewBox="0 0 100 80" aria-hidden="true">${GEMS[i].map((g) => gem(...g)).join('')}</svg>`;
+const usd = (cents) => `${cents < 0 ? '−' : ''}$${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const price = () => data.ton?.usd?.[coin]; // dollars for one of the chosen coin now, or nothing
+const priceText = () => `1 ${coin} = $${price().toFixed(2)}`;
+const amountOf = (n) => Number(n.toFixed(4)).toString();
+// What an amount of Stars or coins is converted to, in cents.
+const gives = (name, n) => (name === 'stars' ? Math.round(n * STAR_USD * 100) : Math.floor(n * price() * 100 + 1e-6));
+const ready = () => (!data.ton ? '<p class="muted">Asking Crypto Bot…</p>' : data.ton.problem ? `<p class="xt-note">${app.esc(data.ton.problem)}</p>`
+  : !price() ? '<p class="xt-note">No current price from Crypto Bot. Try again in a moment.</p>' : null);
 
-const RATE = { stars: '1 diamond = 1 Star' };
-const rate = (kind) => RATE[kind] ?? `${coinData(kind).per} diamonds = 1 ${kind}`;
-const price = (amount) => figure(amount / coinData().per); // what that many diamonds cost, or give, in the chosen coin
-// What that much TON is worth at today's market price. Nothing is shown without a price that was just loaded.
-function value(name) {
-  const usdt = data.ton?.usdt;
-  const amount = num(name);
-  if (coin !== 'TON' || !usdt || !(amount > 0)) return '';
-  return `${price(amount)} TON is about ${(Number(price(amount)) * usdt).toFixed(2)} USDT at market price`;
-}
-const money = (name) => `<p class="muted" data-xvalue="${name}">${value(name)}</p>`;
-const ready = () => (!data.ton ? '<p class="muted">Asking Crypto Bot…</p>' : data.ton.problem ? `<p class="xt-note">${app.esc(data.ton.problem)}</p>` : null);
-
-// The three ready amounts, drawn like the game's packs, with the field for any other number under them.
-const short = (n) => (n >= 1000 ? `${n / 1000}K` : String(n));
-const packs = (name) => `<div class="packs">${PICKS.map((n, i) => `<button data-xpick="${n}" data-xfor="${name}" aria-pressed="${num(name) === n}">
-  ${picture(i, 'art')}<strong>${short(n)}</strong><span class="muted">diamonds</span></button>`).join('')}</div>`;
-const plain = (limit) => Number(limit).toLocaleString('en-US');
-const range = (name) => (name === 'stars' ? [1, MAX_STARS] : [coinData().min, coinData().maxBuy]);
-const allowed = (name) => {
-  const [min, max] = range(name);
-  return Number.isInteger(num(name)) && num(name) >= min && num(name) <= max;
+// "1,000" means a thousand; otherwise a comma is a decimal point.
+const num = (name) => {
+  const text = typed[name].trim();
+  return Number(/^\d{1,3}(,\d{3})+$/.test(text) ? text.replaceAll(',', '') : text.replace(',', '.') || NaN);
 };
 
-// The pay button says exactly what will be paid.
+// The three ready amounts with the field for any other under them. Stars are drawn like the game's packs.
+const short = (n) => (n >= 1000 ? `${n / 1000}K` : String(n));
+const packs = (name) => `<div class="packs">${PICKS[name === 'stars' ? 'stars' : coin].map((n, i) => `<button data-xpick="${n}" data-xfor="${name}" aria-pressed="${num(name) === n}">
+  ${name === 'stars' ? `<img class="art" alt="" src="${ART[i]}">` : ''}<strong>${short(n)}</strong><span class="muted">${name === 'stars' ? 'Stars' : coin}</span><span class="muted">≈ ${usd(gives(name, n))}</span></button>`).join('')}</div>`;
+const plain = (limit) => Number(limit).toLocaleString('en-US');
+const range = (name) => (name === 'stars' ? [1, MAX_STARS] : [coinData().min, coinData().max]);
+const allowed = (name) => {
+  const [min, max] = range(name);
+  return num(name) >= min && num(name) <= max && (name !== 'stars' || Number.isInteger(num(name)));
+};
+
+// The pay button says exactly what will be paid, and the line above it what that becomes.
 function payLabel(name) {
   if (!allowed(name)) return 'Choose an amount';
-  if (name === 'ton') return `Pay ${price(num(name))} test ${coin}`;
+  if (name === 'ton') return `Pay ${amountOf(num(name))} test ${coin}`;
   return `Pay ${plain(num(name))} Star${num(name) === 1 ? '' : 's'}`;
 }
-const payButton = (what, name) => `<button class="primary" data-xsend="${what}" data-xpay="${name}" ${waiting || !allowed(name) ? 'disabled' : ''}>${payLabel(name)}</button>`;
-const amountField = (name) => field(name, `Diamonds, ${plain(range(name)[0])} to ${plain(range(name)[1])}`);
+const gets = (name) => (allowed(name) ? `You get ${usd(gives(name, num(name)))}` : '');
+const payButton = (what, name) => `<p class="xt-get" data-xgets="${name}">${gets(name)}</p><button class="primary" data-xsend="${what}" data-xpay="${name}" ${waiting || !allowed(name) ? 'disabled' : ''}>${payLabel(name)}</button>`;
+const amountField = (name, unit) => field(name, `${unit}, ${plain(range(name)[0])} to ${plain(range(name)[1])}`);
 
 function starsPart() {
   const open = data.payments.filter((p) => !p.refunded);
-  return `<p class="muted">${rate('stars')}. Refundable here.</p>
-    ${packs('stars')}${amountField('stars')}
+  return `<p class="muted">1 Star = $${STAR_USD}. Refundable here.</p>
+    ${packs('stars')}${amountField('stars', 'Stars')}
     ${payButton('buy', 'stars')}
     ${open.map((p) => `<div class="line"><span>${p.stars} Star${p.stars === 1 ? '' : 's'} · ${new Date(p.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span><button class="xt-small" data-xrefund="${p.id}" ${off()}>Refund</button></div>`).join('')}`;
 }
@@ -81,37 +83,31 @@ function starsPart() {
 function coinsPart() {
   const wait = ready();
   if (wait) return wait;
-  return `${TEST}<p class="muted">${rate(coin)}</p>${packs('ton')}${amountField('ton')}${money('ton')}
+  return `${TEST}<p class="muted">${priceText()}</p>${packs('ton')}${amountField('ton', coin)}
     ${payButton('topup', 'ton')}
     ${data.ton.waiting ? check() : ''}`;
+}
+
+// What a cash out of the typed dollars comes to, shown before anything is pressed.
+function quote() {
+  const value = num('out') > 0 ? num('out') / price() : 0;
+  const cost = (value * data.ton.feePercent) / 100;
+  const line = (title, n) => `<div class="line"><span>${title}</span><b>${value ? `${amountOf(n)} test ${coin}` : '–'}</b></div>`;
+  return `${line(`Commission ${data.ton.feePercent}%`, cost)}${line('You get', value - cost)}`;
 }
 
 function outPart() {
   const wait = ready();
   if (wait) return wait;
   if (confirming) return confirmPart();
-  return `${TEST}<p class="muted">${rate(coin)}</p>${field('out', `Diamonds, you have ${plain(data.diamonds)}`)}${money('out')}
-    <div class="line"><span>Commission ${data.ton.feePercent}%</span><b data-xfee>${fee()}</b></div>
+  return `${TEST}<p class="muted">${priceText()}</p>${field('out', `Dollars, you have ${usd(data.cents)}`)}
+    <div data-xquote>${quote()}</div>
     <button class="primary" data-xreview ${off()}>Cash out</button>`;
 }
 
-// Diamonds are whole, so "1,000" means a thousand.
-const num = (name) => {
-  const text = typed[name].trim();
-  return Number(/^\d{1,3}(,\d{3})+$/.test(text) ? text.replaceAll(',', '') : text || NaN);
-};
-const figure = (n) => Number(n.toFixed(6)).toString();
-function fee() {
-  const amount = num('out');
-  return amount > 0 ? `${figure((amount / coinData().per) * (data.ton.feePercent / 100))} ${coin}` : '';
-}
-
 function confirmPart() {
-  const amount = num('out');
-  const value = amount / coinData().per;
-  const cost = (value * data.ton.feePercent) / 100;
-  const line = (title, what) => `<div class="line"><span>${title}</span><b>${what}</b></div>`;
-  return `${TEST}${line('Diamonds', plain(amount))}${line('Rate', rate(coin))}${line(`Commission ${data.ton.feePercent}%`, `${figure(cost)} test ${coin}`)}${line('You get', `${figure(value - cost)} test ${coin}`)}
+  return `${TEST}<div class="line"><span>Cash out</span><b>${usd(Math.round(num('out') * 100))}</b></div>
+    <div class="line"><span>Price</span><b>${priceText()}</b></div>${quote()}
     <div class="line"><span>To</span><b>Your Crypto Bot test wallet</b></div>
     <button class="primary" data-xsend="withdraw" ${off()}>Confirm cash out</button>
     <button data-xback ${off()}>Back</button>`;
@@ -120,7 +116,7 @@ function confirmPart() {
 // The owner's top up and cash out stand in place of the demo ones.
 export function ownerTopUp(owner) {
   if (!owner) return '';
-  return `<div class="card xt-gems"><span>Test diamonds</span><b>${picture(0, 'xt-gem')}${plain(data.diamonds)}</b></div>
+  return `<div class="card xt-money"><span>Test dollars</span><b>${usd(data.cents)}</b></div>
     <h3>Top up</h3><div class="card xt" data-xsection="top">
     ${choice('data-xtop', [['stars', 'Stars'], ...COINS], way)}${way === 'stars' ? starsPart() : coinsPart()}${note('top')}</div>`;
 }
@@ -148,6 +144,7 @@ export function wireOwnerTest(el) {
   const on = (selector, fn) => el.querySelectorAll(selector).forEach((b) => (b.onclick = () => fn(b)));
   // One coin for both sections: choosing it in either place shows it in both.
   const pick = (name) => {
+    if (name !== coin) typed.ton = '';
     coin = name;
     confirming = false;
     data.note = '';
@@ -169,32 +166,28 @@ export function wireOwnerTest(el) {
     const pay = el.querySelector(`[data-xpay="${name}"]`);
     if (!pay) return;
     pay.textContent = payLabel(name);
+    el.querySelector(`[data-xgets="${name}"]`).textContent = gets(name);
     pay.disabled = waiting || !allowed(name);
   };
   on('[data-xpick]', (b) => {
     const name = b.dataset.xfor;
     typed[name] = b.dataset.xpick;
     el.querySelector(`[data-xfield="${name}"]`).value = typed[name];
-    const line = el.querySelector(`[data-xvalue="${name}"]`);
-    if (line) line.textContent = value(name);
     chosen(name);
   });
   el.querySelectorAll('[data-xfield]').forEach((i) => (i.oninput = () => {
     typed[i.dataset.xfield] = i.value;
     chosen(i.dataset.xfield);
-    // The same amount field can be on the page once only, so its value line is next to it.
-    const line = el.querySelector(`[data-xvalue="${i.dataset.xfield}"]`);
-    if (line) line.textContent = value(i.dataset.xfield);
-    const cost = el.querySelector('[data-xfee]');
-    if (cost && i.dataset.xfield === 'out') cost.textContent = fee();
+    const box = el.querySelector('[data-xquote]');
+    if (box && i.dataset.xfield === 'out') box.innerHTML = quote(); // our own words and numbers only
   }));
   on('[data-xreview]', () => {
-    const c = coinData();
-    const amount = num('out');
+    const cents = Math.round(num('out') * 100);
+    const { min, max } = data.ton.cashOut;
     noteIn = 'out';
     data.note = '';
-    if (!(Number.isInteger(amount) && amount >= c.min && amount <= c.max)) data.note = `Choose ${plain(c.min)} to ${plain(c.max)} diamonds.`;
-    else if (amount > data.diamonds) data.note = `You have ${plain(data.diamonds)} diamonds.`;
+    if (!(cents >= min && cents <= max)) data.note = `Choose ${usd(min)} to ${usd(max)}.`;
+    else if (cents > data.cents) data.note = `Your balance is ${usd(data.cents)}.`;
     else confirming = true;
     redraw();
   });
@@ -218,7 +211,7 @@ function act(what) {
   if (what === 'topup') return send('top', { type: 'test_ton_topup', amount: String(num('ton')), coin });
   if (what === 'withdraw') {
     confirming = false; // the answer shows on the cash out form
-    return send('out', { type: 'test_ton_withdraw', amount: String(num('out')), coin });
+    return send('out', { type: 'test_ton_withdraw', amount: num('out').toFixed(2), coin, price: price() });
   }
   return send('top', { type: 'test_ton_check' });
 }
@@ -243,7 +236,7 @@ function pay(link) {
 export function onOwnerTest(msg) {
   if (msg.type !== 'test') return false;
   waiting = false;
-  data = { payments: msg.payments, diamonds: msg.diamonds, ton: msg.ton ?? data.ton, note: msg.note || '' };
+  data = { payments: msg.payments, cents: msg.cents, ton: msg.ton ?? data.ton, note: msg.note || '' };
   if (msg.link) pay(msg.link);
   redraw();
   return true;

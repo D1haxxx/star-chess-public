@@ -1,18 +1,17 @@
-// TEMPORARY: the owner's demo of buying test diamonds and cashing them out through Crypto Pay's TEST network
+// TEMPORARY: the owner's demo of topping up a test dollar balance and cashing it out through Crypto Pay's TEST network
 // (@CryptoTestnetBot), in TON or USDT, with a commission that is counted apart.
-// The coins are worthless. Only the owner sees it, on the app's Stars page. Diamonds (diamonds.js) are kept apart
-// from game balances.
+// The coins are worthless. Only the owner sees it, on the app's Stars page. The dollars (dollars.js) are kept apart
+// from game balances. Coins are converted at Crypto Pay's current exchange rate, never a made-up one.
 // The address below is fixed: there is no setting for the main network, and a real Crypto Bot token is refused there.
 // The token comes only from CRYPTO_PAY_TOKEN on the server, and is never sent anywhere else or written to the log.
 // To remove: see the list in server/ownertest.js.
-import { diamonds } from './diamonds.js';
+import { dollars, STAR_USD, usd } from './dollars.js';
 
 const API = 'https://testnet-pay.crypt.bot/api/';
 const NANO = 1_000_000_000n;
-export const RATES = { TON: 100n, USDT: 50n }; // made-up test rates: diamonds for one coin (1 Star = 1 diamond)
+export const CASH_OUT = { min: 200, max: 10_000 }; // cents in one cash out
 const COINS = { TON: { min: NANO, max: 10n * NANO }, USDT: { min: 2n * NANO, max: 100n * NANO } }; // Crypto Bot sends nothing worth much under a dollar
 export const FEE_PERCENT = 5n; // the same as the demo cash out
-const MAX_BUY = 1000; // diamonds in one top up
 
 const ton = (nano) => `${nano / NANO}.${String(nano % NANO).padStart(9, '0').replace(/0+$/, '') || '0'}`;
 // "1.5" or "1,5" to nano; 0 when it is not an amount.
@@ -20,24 +19,24 @@ const parse = (text) => {
   const typed = String(text ?? '').trim().replace(',', '.').match(/^(\d{1,3})(?:\.(\d{1,9}))?$/);
   return typed ? BigInt(typed[1]) * NANO + BigInt((typed[2] ?? '').padEnd(9, '0')) : 0n;
 };
-const whole = (text) => (/^\d{1,4}$/.test(String(text ?? '').trim()) ? Number(String(text).trim()) : 0);
-const coins = (count, coin) => (BigInt(count) * NANO) / RATES[coin];
-// The fewest and the most diamonds for a coin.
-const least = (coin) => Number((COINS[coin].min * RATES[coin]) / NANO);
-const most = (coin) => Number((COINS[coin].max * RATES[coin]) / NANO);
+// "12" or "12.50" dollars to cents; 0 when it is not an amount.
+const cents = (text) => {
+  const typed = String(text ?? '').trim().match(/^(\d{1,4})(?:\.(\d{1,2}))?$/);
+  return typed ? Number(typed[1]) * 100 + Number((typed[2] ?? '').padEnd(2, '0')) : 0;
+};
 
 export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = globalThis.fetch, log = console }) {
   token = String(token ?? '').trim().replace(/^["']|["']$/g, '');
   let busy = false;
-  let rate = { at: 0, usdt: null };
+  let rate = { at: 0, usd: null };
   let code = null;
 
   const nano = (key) => BigInt(store.setting(key) || '0');
-  const wallet = diamonds(store);
+  const wallet = dollars(store);
   const fees = (coin) => nano(`tontest_fee_${coin}`); // the owner's commission
   const addFee = (coin, value) => store.setSetting(`tontest_fee_${coin}`, String(fees(coin) + value));
   const pending = () => JSON.parse(store.setting('tontest_invoices') || '[]');
-  const setPending = (ids) => store.setSetting('tontest_invoices', JSON.stringify(ids.slice(-20)));
+  const setPending = (list) => store.setSetting('tontest_invoices', JSON.stringify(list.slice(-20))); // { id, cents }
 
   // Throws with "refused" set when Crypto Pay itself said no, so nothing was done.
   async function api(method, params = {}) {
@@ -60,25 +59,27 @@ export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = g
     return code;
   }
 
-  // What one real coin is worth in USDT, or null. Never an old or a made-up figure.
-  async function worth() {
-    if (Date.now() - rate.at < 60_000) return rate.usdt;
+  // What one coin is worth in dollars now, or null. Never an old or a made-up figure.
+  async function prices() {
+    if (Date.now() - rate.at < 60_000) return rate.usd;
     try {
       const rates = await api('getExchangeRates');
       const name = await asset('TON');
-      const usd = (source) => Number(rates.find((r) => r.source === source && r.target === 'USD' && r.is_valid)?.rate);
-      const usdt = usd(name) / usd('USDT');
-      if (!(usdt > 0 && Number.isFinite(usdt))) return null;
-      rate = { at: Date.now(), usdt };
-      return usdt;
+      const of = (source) => Number(rates.find((r) => r.source === source && r.target === 'USD' && r.is_valid)?.rate);
+      const found = { TON: of(name), USDT: of('USDT') };
+      if (!Object.values(found).every((n) => n > 0 && Number.isFinite(n))) return null;
+      rate = { at: Date.now(), usd: found };
+      return found;
     } catch {
       return null;
     }
   }
+  const noPrice = { note: 'Could not get the current price. Try again in a moment.' };
+  const worthIn = (value, price) => Math.floor((Number(value) / 1e9) * price * 100 + 1e-6); // nano coins to cents, rounded as the app shows it
 
   const limits = () => ({
-    diamonds: wallet.balance(),
-    coins: Object.keys(COINS).map((coin) => ({ coin, per: Number(RATES[coin]), commission: ton(fees(coin)), min: least(coin), max: most(coin), maxBuy: Math.min(most(coin), MAX_BUY) })),
+    cents: wallet.balance(), starUsd: STAR_USD, cashOut: CASH_OUT,
+    coins: Object.entries(COINS).map(([coin, c]) => ({ coin, commission: ton(fees(coin)), min: Number(c.min / NANO), max: Number(c.max / NANO) })),
     waiting: pending().length, feePercent: Number(FEE_PERCENT), busy,
   });
 
@@ -87,7 +88,7 @@ export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = g
     if (!token) return { ...limits(), problem: 'The Crypto Bot test token is missing. Add CRYPTO_PAY_TOKEN in Coolify and redeploy.' };
     try {
       code = codeIn(await api('getBalance'));
-      return { ...limits(), usdt: await worth() };
+      return { ...limits(), usd: await prices() };
     } catch (e) {
       log.error(`tontest: ${e.message}`);
       return { ...limits(), problem: /UNAUTHORIZED|401/.test(e.message) ? 'Crypto Bot refused the token. It has to be a test token from @CryptoTestnetBot.' : 'Crypto Bot’s test service did not answer. Try again in a moment.' };
@@ -111,47 +112,61 @@ export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = g
 
   const coinOf = (name) => (Object.hasOwn(COINS, name) ? name : null);
   const label = (value, coin) => `${ton(value)} test ${coin}`;
-  // An invoice the owner pays inside @CryptoTestnetBot, for a number of diamonds.
+  const range = (coin) => `Choose ${ton(COINS[coin].min)} to ${label(COINS[coin].max, coin)}.`;
+
+  // An invoice the owner pays inside @CryptoTestnetBot. The dollars it will give are fixed now, as shown.
   const topUp = (text, name) => alone(async () => {
     const coin = coinOf(name);
     if (!coin) return { note: 'Choose TON or USDT.' };
-    const count = whole(text);
-    const max = Math.min(most(coin), MAX_BUY);
-    if (count < least(coin) || count > max) return { note: `Choose ${least(coin)} to ${max} diamonds.` };
-    const invoice = await api('createInvoice', { asset: await asset(coin), amount: ton(coins(count, coin)), description: `${count} test diamonds. Test network coins, worth nothing.`, payload: 'ownertest', expires_in: 3600 });
-    setPending([...pending(), invoice.invoice_id]);
+    const value = parse(text);
+    if (value < COINS[coin].min || value > COINS[coin].max) return { note: range(coin) };
+    const price = await prices();
+    if (!price) return noPrice;
+    const gives = worthIn(value, price[coin]);
+    const invoice = await api('createInvoice', { asset: await asset(coin), amount: ton(value), description: `Test top up of ${usd(gives)}. Test network coins, worth nothing.`, payload: 'ownertest', expires_in: 3600 });
+    setPending([...pending(), { id: invoice.invoice_id, cents: gives }]);
     const link = invoice.mini_app_invoice_url ?? invoice.bot_invoice_url;
     return /^https:\/\/t\.me\//.test(link) ? { link, note: 'Pay it in Crypto Bot, then press Check.' } : { note: 'Crypto Bot gave no payment link.' };
   });
 
   const check = () => alone(async () => {
-    const ids = pending();
-    if (!ids.length) return { note: '' };
-    const found = await api('getInvoices', { invoice_ids: ids.join(',') });
+    // The version before this one kept only the invoice's number.
+    const waiting = pending().map((p) => (typeof p === 'object' ? p : { id: p }));
+    if (!waiting.length) return { note: '' };
+    const found = await api('getInvoices', { invoice_ids: waiting.map((p) => p.id).join(',') });
     const items = Array.isArray(found) ? found : found.items ?? [];
     const names = { [await asset('TON')]: 'TON', USDT: 'USDT' };
+    const price = waiting.some((p) => p.cents === undefined) ? await prices() : null;
     let added = 0;
     const done = new Set();
     for (const invoice of items) {
-      if (invoice.status === 'active' || !ids.includes(invoice.invoice_id)) continue;
+      const entry = waiting.find((p) => p.id === invoice.invoice_id);
+      if (invoice.status === 'active' || !entry) continue;
       const coin = names[invoice.asset];
-      if (invoice.status === 'paid' && coin) added += Number((parse(invoice.amount) * RATES[coin]) / NANO);
+      if (invoice.status === 'paid' && coin) {
+        if (entry.cents === undefined && !price) continue; // left waiting until a price can be had
+        added += entry.cents ?? worthIn(parse(invoice.amount), price[coin]);
+      }
       done.add(invoice.invoice_id);
     }
     // Nothing is waited for from here on, so a payment is counted once.
-    setPending(pending().filter((id) => !done.has(id)));
+    setPending(pending().filter((p) => !done.has(typeof p === 'object' ? p.id : p)));
     if (added) wallet.add(added);
-    return { note: added ? `Arrived: ${added} diamonds.` : 'Not paid yet.' };
+    return { note: added ? `Arrived: ${usd(added)}.` : 'Not paid yet.' };
   });
 
-  // Turns diamonds into test coins and pays the owner's own Crypto Bot test account what is left after the commission.
-  const withdraw = (text, name, userId) => alone(async () => {
+  // Turns dollars into test coins and pays the owner's own Crypto Bot test account what is left after the
+  // commission. "seen" is the price the app showed: if it has moved by more than 1%, nothing is sent.
+  const withdraw = (text, name, userId, seen) => alone(async () => {
     const coin = coinOf(name);
     if (!coin) return { note: 'Choose TON or USDT.' };
-    const count = whole(text);
-    if (count < least(coin) || count > most(coin)) return { note: `Choose ${least(coin)} to ${most(coin)} diamonds.` };
-    if (count > wallet.balance()) return { note: `You have ${wallet.balance()} diamonds.` };
-    const value = coins(count, coin);
+    const count = cents(text);
+    if (count < CASH_OUT.min || count > CASH_OUT.max) return { note: `Choose ${usd(CASH_OUT.min)} to ${usd(CASH_OUT.max)}.` };
+    if (count > wallet.balance()) return { note: `Your balance is ${usd(wallet.balance())}.` };
+    const price = await prices();
+    if (!price) return noPrice;
+    if (!(Math.abs(price[coin] - seen) <= price[coin] / 100)) return { note: 'The price changed. Look at the new amount and confirm again.' };
+    const value = BigInt(Math.floor((count / 100 / price[coin]) * 1e6)) * 1000n;
     const fee = ((value * FEE_PERCENT) / 100n / 1000n) * 1000n;
     const net = value - fee;
     const send = await asset(coin);
@@ -165,7 +180,7 @@ export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = g
       throw e;
     }
     addFee(coin, fee);
-    return { note: `Cashed out ${count} diamonds. Commission ${label(fee, coin)}. ${label(net, coin)} sent to your Crypto Bot test wallet.` };
+    return { note: `Cashed out ${usd(count)} at $${price[coin].toFixed(2)} per ${coin}. Commission ${label(fee, coin)}. ${label(net, coin)} sent to your Crypto Bot test wallet.` };
   });
 
   return { state, check, topUp, withdraw };
