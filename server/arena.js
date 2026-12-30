@@ -413,7 +413,7 @@ export class Arena {
 
   // Free play stars. They also end a top-up minute once the next move is covered.
   topup(playerId, amount) {
-    const wanted = PACKS.includes(amount) ? amount : TOPUP;
+    const wanted = PACKS.includes(amount) || (Number.isInteger(amount) && amount >= 10 && amount <= 1000) ? amount : TOPUP;
     const added = Math.max(0, Math.min(wanted, MAX_CRYSTALS - this.store.player(playerId).crystals));
     let extra = null;
     let invite = null;
@@ -442,7 +442,7 @@ export class Arena {
   }
 
   // Demo cash out: moves play money into the demo wallet, in whole cents. Nothing is paid anywhere.
-  cashout(playerId, amount) {
+  cashout(playerId, amount, way) {
     if (this.activeGame(playerId)) return this.error(playerId, 'cashout_in_game');
     const { crystals } = this.store.player(playerId);
     if (typeof amount !== 'number' || !(amount >= MIN_STAKE) || Math.round(amount * 10) / 10 !== amount || amount > crystals) return this.error(playerId, 'cashout_amount');
@@ -451,7 +451,7 @@ export class Arena {
       this.leaveQueue(playerId);
       this.send(playerId, { type: 'cancelled' });
     }
-    const entry = this.store.cashOut(playerId, amount, this.now(), cashOf(amount, this.cashFee).fee);
+    const entry = this.store.cashOut(playerId, amount, this.now(), cashOf(amount, this.cashFee).fee, ['stars', 'ton', 'usdt', 'card'].includes(way) ? way : '');
     this.pushProfile(playerId);
     this.send(playerId, { type: 'cashed', entry });
     this.onCashout(playerId, entry);

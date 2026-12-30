@@ -500,7 +500,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
             if (isOwner(tgId)) send(playerId, ownerData());
             return;
           case 'topup': return arena.topup(playerId, m.amount);
-          case 'cashout': return arena.cashout(playerId, m.amount);
+          case 'cashout': return arena.cashout(playerId, m.amount, m.way);
           case 'welcome_switch':
             if (!giftsOn || !isOwner(tgId)) return;
             store.setWelcome(m.on === true);

@@ -30,3 +30,8 @@ html body.table .potbar { background: #17213f; }
   html .tour-card > span:not(.bg) > b { font-size: 16px; }
   html .tour-card > i { padding: 5px 10px; }
 }
+
+/* The ways to top up and cash out. */
+.ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.page .ways button { min-height: 40px; padding: 0 2px; font-size: 14px; font-weight: 800; }
+.page .ways button[aria-pressed="true"] { background: #3fae5a; color: #06230f; }

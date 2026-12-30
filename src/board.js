@@ -1,4 +1,5 @@
 import { PIECES } from './pieces.js';
+import { glide, land, knock, flinch, shockwave } from './motion.js';
 
 const FILES = 'abcdefgh';
 
@@ -54,7 +55,10 @@ export class Board {
   }
 
   // position: { square: 'wP', ... }. Elements are reused so that moved pieces slide.
-  set(position, { last = null, check = null, arrow = null, animate = true } = {}) {
+  set(position, { last = null, check = null, arrow = null, animate = true, mate = false } = {}) {
+    // How hard the last move hits, and which piece made it.
+    const weight = mate ? 2 : last && this.pieces.has(last.to) && this.pieces.get(last.to).code !== position[last.to] ? 1 : 0;
+    let hit = false;
     const free = new Map();
     for (const [sq, p] of this.pieces) if (position[sq] !== p.code) free.set(sq, p);
     for (const sq of free.keys()) this.pieces.delete(sq);
@@ -75,26 +79,28 @@ export class Board {
         p = { code, img };
         this.el.append(img);
       }
-      if (from && animate) {
-        p.img.classList.remove('hop');
-        void p.img.offsetWidth;
-        p.img.classList.add('hop');
-      }
+      if (from && animate) glide(p.img, this.xy(from), this.xy(sq), code, last?.to === sq ? weight : 0);
+      // A dragged piece is already there: it only lands.
+      else if (from && last?.to === sq) land(p.img, 0, weight);
+      if (from && last?.to === sq) hit = true;
       if (!animate) p.img.classList.add('drag');
       this.place(p.img, sq);
       if (!animate) requestAnimationFrame(() => p.img.classList.remove('drag'));
       this.pieces.set(sq, p);
     }
     for (const [sq, p] of free) {
-      // A captured piece shrinks away under the one that took it.
-      if (animate && last?.to === sq) {
-        p.img.classList.add('gone');
-        setTimeout(() => p.img.remove(), 280);
+      // A captured piece is knocked off the board by the one that took it.
+      if (last?.to === sq) {
+        const [x1, y1] = this.xy(last.from);
+        const [x2, y2] = this.xy(last.to);
+        knock(p.img, [x2 - x1, y2 - y1], () => p.img.remove());
         this.onCapture?.(sq, p.code);
       } else p.img.remove();
     }
     for (const [sq, p] of this.pieces) if (p.img !== this.dragging?.img) this.place(p.img, sq);
+    if (hit) shockwave(this.pieces, this.xy(last.to), (sq) => this.xy(sq), weight);
     if (animate && last && (last.from !== this.last?.from || last.to !== this.last?.to)) this.trail(last);
+    if (check && check !== this.check) flinch(this.pieces.get(check)?.img);
     this.last = last;
     this.check = check;
     if (this.selected && !this.canMoveFrom(this.selected)) this.selected = null;

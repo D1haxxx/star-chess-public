@@ -4,7 +4,7 @@ import { MIN_STAKE, MAX_STAKE } from './money.js';
 
 export const TIME_CONTROLS = {
   '1+0': { base: 60_000, inc: 0, label: '1 min' },
-  '3+2': { base: 180_000, inc: 2_000, label: '3 | 2' },
+  '3+2': { base: 180_000, inc: 2_000, label: '3 min +2s' },
   '5+0': { base: 300_000, inc: 0, label: '5 min' },
   '10+0': { base: 600_000, inc: 0, label: '10 min' },
 };

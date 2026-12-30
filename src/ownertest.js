@@ -13,6 +13,9 @@ let noteIn = 'top'; // the section the last answer belongs to
 let waiting = false;
 const typed = { top: '', out: '' }; // dollars, kept while the page redraws; nothing is chosen
 const PICKS = [1, 5, 10];
+const COINS = ['TON', 'USDT', 'BTC', 'ETH', 'USDC', 'LTC']; // server/tontest.js
+const PLACES = { BTC: 8, ETH: 7, LTC: 6 };
+const places = (name) => PLACES[name] ?? 4;
 const MAX_STARS = 1000; // server/paytest.js
 const STAR_CENTS = 1.3; // server/dollars.js: a Star is worth $0.013
 
@@ -25,7 +28,7 @@ export const askOwnerTest = () => {
 const usd = (cents) => `${cents < 0 ? '−' : ''}$${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const whole = (cents) => usd(cents).replace(/\.00$/, '');
 const price = (name) => data.ton?.usd?.[name]; // dollars for one coin now, or nothing
-const amountOf = (n) => Number(n.toFixed(4)).toString();
+const amountOf = (n, name) => n.toFixed(places(name)).replace(/\.?0+$/, '') || '0';
 
 // The bottom bar's button for this page.
 export function ownerTab(button) {
@@ -47,7 +50,7 @@ const note = (section) => (noteIn !== section ? '' : waiting ? '<p class="xt-not
 
 // What the chosen dollars cost in the chosen way of paying. The button says exactly that.
 const starsFor = (amount) => Math.ceil((amount - 1e-9) / STAR_CENTS) || 1;
-const coinsFor = (amount) => Math.ceil((amount / 100 / price(way)) * 1e4 - 1e-6) / 1e4;
+const coinsFor = (amount) => Math.ceil((amount / 100 / price(way)) * 10 ** places(way) - 1e-6) / 10 ** places(way);
 function payment() {
   const amount = cents('top');
   if (!amount) return { label: 'Choose an amount' };
@@ -59,13 +62,13 @@ function payment() {
   if (!price(way)) return { label: data.ton?.problem ? `${way} is not set up` : 'Getting the price…' };
   const { min, max } = data.ton.topUp;
   if (amount < min || amount > max) return { label: `${whole(min)} to ${whole(max)} with ${way}` };
-  return { ok: true, amount, label: `Pay ${amountOf(coinsFor(amount))} test ${way}` };
+  return { ok: true, amount, label: `Pay ${amountOf(coinsFor(amount), way)} test ${way}` };
 }
 
 function topPart() {
   const p = payment();
   const open = way === 'stars' ? data.payments.filter((x) => !x.refunded) : [];
-  return `${choice('data-xtop', ['Stars', 'TON', 'USDT'], way)}
+  return `${choice('data-xtop', ['Stars', ...COINS.slice(0, 5)], way)}
     <div class="xt-picks">${PICKS.map((n) => `<button data-xpick="${n}" aria-pressed="${cents('top') === n * 100}">$${n}</button>`).join('')}
       <input type="text" inputmode="decimal" maxlength="7" autocomplete="off" data-xfield="top" aria-label="Your amount in dollars" placeholder="Other $" value="${app.esc(typed.top)}"></div>
     <button class="primary" data-xsend="pay" ${waiting || !p.ok ? 'disabled' : ''}>${p.label}</button>
@@ -89,12 +92,12 @@ function cashOut() {
 function quote() {
   const value = cents('out') / 100 / price(coin);
   const cost = (value * data.ton.feePercent) / 100;
-  const line = (title, n) => `<div class="line"><span>${title}</span><b>${value ? `${amountOf(n)} test ${coin}` : '–'}</b></div>`;
+  const line = (title, n) => `<div class="line"><span>${title}</span><b>${value ? `${amountOf(n, coin)} test ${coin}` : '–'}</b></div>`;
   return `${line(`Commission ${data.ton.feePercent}%`, cost)}${line('You get', value - cost)}`;
 }
 
 function outPart() {
-  const tabs = choice('data-xcoin', ['TON', 'USDT'], coin);
+  const tabs = choice('data-xcoin', COINS, coin);
   if (!data.ton) return `${tabs}<p class="muted">Asking Crypto Bot…</p>`;
   if (data.ton.problem || !price(coin)) return `${tabs}<p class="xt-note">${app.esc(data.ton.problem || 'No current price from Crypto Bot. Try again in a moment.')}</p>`;
   if (confirming) {
@@ -111,8 +114,7 @@ function outPart() {
 // The owner's whole page, in place of the players' one.
 export function ownerPage() {
   return `<h2>Test dollars</h2>
-    <div class="card xt-money"><img alt="" src="${coinArt}"><b>${usd(data.cents)}</b>
-      <span class="xt-test">TON and USDT are test coins, worth nothing.</span></div>
+    <div class="card xt-money"><img alt="" src="${coinArt}"><b>${usd(data.cents)}</b></div>
     <div class="xt-box"><h3>Top up</h3><div class="card xt" data-xsection="top">${topPart()}</div></div>
     <div class="xt-box"><h3>Cash out</h3><div class="card xt" data-xsection="out">${outPart()}${note('out')}</div></div>`;
 }

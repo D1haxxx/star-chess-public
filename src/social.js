@@ -188,10 +188,16 @@ export function invitePage(el) {
   wireLink(el, r);
 }
 
+// The same two doors as tiles on the main screen.
+export const homeDoors = () => [
+  { page: 'top', art: 'top', colour: 'gold', title: 'Most wins', sub: top ? `Ends in ${long(top.ends - now())}` : 'Weekly prizes' },
+  ...(referral && !referral.on && !referral.percentOn ? [] : [{ page: 'invite', art: 'invite', colour: 'green', title: 'Invite friends', sub: referral ? (referral.on ? `${usd(referral.stars)} each` : `${referral.percent}% of top ups`) : 'Money for you both' }]),
+];
+
 // The two doors on the Profile page.
 export const socialCards = () => `<div class="doors">
-  <button class="door" data-go="top"><img alt="" src="${trophyArt}"><span><b>Most wins</b><small>${top ? `Ends in ${long(top.ends - now())}` : 'Weekly prizes'}</small></span></button>
-  ${referral && !referral.on && !referral.percentOn ? '' : `<button class="door" data-go="invite"><img alt="" src="${chestArt}"><span><b>Invite a friend</b><small>${referral ? (referral.on ? `${usd(referral.stars)} each` : `${referral.percent}% of top ups`) : 'Money for you both'}</small></span></button>`}</div>`;
+  <button class="ltile" data-go="top"><img alt="" src="${trophyArt}"><b>Most wins</b><small>${top ? `Ends in ${long(top.ends - now())}` : 'Weekly prizes'}</small></button>
+  ${referral && !referral.on && !referral.percentOn ? '' : `<button class="ltile" data-go="invite"><img alt="" src="${chestArt}"><b>Invite a friend</b><small>${referral ? (referral.on ? `${usd(referral.stars)} each` : `${referral.percent}% of top ups`) : 'Money for you both'}</small></button>`}</div>`;
 
 export function openPage(name) {
   if (name === 'top') app.net.send({ type: 'top' });

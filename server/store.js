@@ -41,6 +41,7 @@ export class Store {
     }
     // Cash outs made before there was a fee paid none.
     if (!this.db.prepare('PRAGMA table_info(cashouts)').all().some((c) => c.name === 'fee')) this.db.exec('ALTER TABLE cashouts ADD COLUMN fee REAL NOT NULL DEFAULT 0');
+    if (!this.db.prepare('PRAGMA table_info(cashouts)').all().some((c) => c.name === 'way')) this.db.exec("ALTER TABLE cashouts ADD COLUMN way TEXT NOT NULL DEFAULT ''");
   }
 
   player(id) {
@@ -283,16 +284,16 @@ export class Store {
       END), 0), 2) AS n FROM games WHERE active=0 AND (white=?1 OR black=?1)`).get(id).n;
   }
 
-  cashOut(playerId, amount, now, fee = 0) {
+  cashOut(playerId, amount, now, fee = 0, way = '') {
     return this.tx(() => {
-      const id = this.db.prepare('INSERT INTO cashouts (player_id,amount,at,fee) VALUES (?,?,?,?)').run(playerId, amount, now, fee).lastInsertRowid;
+      const id = this.db.prepare('INSERT INTO cashouts (player_id,amount,at,fee,way) VALUES (?,?,?,?,?)').run(playerId, amount, now, fee, way).lastInsertRowid;
       this.addCrystals(playerId, -amount);
-      return { ref: `DEMO-${1000 + Number(id)}`, amount, fee, net: Math.round((amount - fee) * 100) / 100, at: now };
+      return { ref: `DEMO-${1000 + Number(id)}`, way, amount, fee, net: Math.round((amount - fee) * 100) / 100, at: now };
     });
   }
 
   cashouts(playerId) {
-    return this.db.prepare("SELECT 'DEMO-' || (1000 + id) AS ref, amount, fee, ROUND(amount-fee,2) AS net, at FROM cashouts WHERE player_id=? ORDER BY id DESC LIMIT 20").all(playerId);
+    return this.db.prepare("SELECT 'DEMO-' || (1000 + id) AS ref, way, amount, fee, ROUND(amount-fee,2) AS net, at FROM cashouts WHERE player_id=? ORDER BY id DESC LIMIT 20").all(playerId);
   }
 
   consent(playerId, now) {

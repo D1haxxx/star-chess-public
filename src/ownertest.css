@@ -1,12 +1,12 @@
 /* TEMPORARY: goes away with src/ownertest.js. */
-.xt-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.xt-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .page .xt .xt-row button { min-height: 36px; padding: 0 4px; font-size: 13.5px; white-space: nowrap; }
 .xt-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); gap: 6px; }
 .page .xt .xt-picks button { min-height: 40px; padding: 0; font-size: 17px; font-weight: 800; }
 .page .xt .xt-picks input { width: 100%; min-width: 0; min-height: 40px; text-align: center; }
 .xt p { margin: 0; }
 .xt .line b { text-align: right; }
-.xt-note { padding: 8px 12px; border-radius: 14px; background: #101116; border: 1px solid #3fae5a66; font-size: 13px; overflow-wrap: anywhere; }
+.xt-note { padding: 8px 12px; border-radius: 14px; background: #101116; border: 1px solid #ffffff33; font-size: 13px; overflow-wrap: anywhere; }
 .line button.xt-small { min-height: 36px; padding: 0 14px; }
 .page[data-page="stars"].xt-still > * { animation: none !important; }
 .xt-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; break-inside: avoid; }
@@ -17,10 +17,10 @@
 .xt-money b { font-size: 30px; font-weight: 800; line-height: 1.1; }
 .xt-test { flex-basis: 100%; color: #b9e8c4; font-size: 12px; }
 /* Green, like dollars. */
-.page .xt { --gem: #3fae5a; --gem-ink: #06230f; }
+.page .xt { --gem: #fff; --gem-ink: #000; }
 .page .xt button[aria-pressed="true"] { background: var(--gem); color: var(--gem-ink); }
-.page .xt button.primary { background: var(--gem); color: var(--gem-ink); border-color: transparent; box-shadow: 0 4px 0 #1c6a31, 0 8px 18px #3fae5a40; }
-.page .xt button.primary:disabled { box-shadow: 0 4px 0 #1c6a31; }
+.page .xt button.primary { background: var(--gem); color: var(--gem-ink); border-color: transparent; box-shadow: none; }
+.page .xt button.primary:disabled { box-shadow: none; }
 .page .xt input:focus, .page .xt input:focus-visible, .page .xt button:focus-visible { outline-color: var(--gem); border-color: var(--gem); }
 /* The play dollars chip stays out of sight while the test page is open. */
 body:has(.page[data-page="stars"]:not([hidden]) .xt-money) #wallet { visibility: hidden; }
