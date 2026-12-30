@@ -803,8 +803,8 @@ function joinGame(id) {
 }
 
 const GRAPH_MOVES = 20; // ten each
-// Half-move n adds n stakes, so after n half-moves the pot holds n(n+1)/2 of them and the line bends upwards.
-const potAt = (n) => (n * (n + 1)) / 2;
+// Each turn adds one fixed stake to the pot.
+const potAt = (n) => n;
 const GX = (n) => (n / GRAPH_MOVES) * 300;
 const GY = (n) => 96 - (potAt(n) / potAt(GRAPH_MOVES)) * 84;
 const potLine = Array.from({ length: GRAPH_MOVES + 1 }, (_, n) => `${n ? 'L' : 'M'}${GX(n)},${GY(n).toFixed(1)}`).join('');
@@ -863,66 +863,31 @@ const typedStake = (units) => (units / 10).toFixed(2);
 function openGamesPage(el) {
   if (!el.querySelector('.open-create')) {
     el.innerHTML = `<h2>Open games</h2>${net.blocked ? whyCard() : '<div id="lobby-list" class="lobby"></div>'}<button class="primary open-create" data-new>Create game</button>`;
-    el.querySelector('[data-new]').onclick = () => showTab('new');
+    el.querySelector('[data-new]').onclick = () => openCreate();
     lobbyHtml = '';
   }
   renderLobby();
 }
 
+const PLAY_TIMES = [['1+0', 'Bullet', '1 minute'], ['3+0', 'Blitz', '3 minutes'], ['5+0', 'Rapid', '5 minutes'], ['10+0', 'Normal', '10 minutes']];
+
 function createPage(el) {
-  if (el.querySelector('[data-stake]')) return;
-  el.innerHTML = `<h2>Set up your game</h2><p class="muted">Choose the starting cost and time, then invite a friend or wait for a player.</p>
-    <div class="create-form">
-    <div class="card"><b>1. Starting cost per turn</b>
-      <div class="stepper-big"><button class="round" data-less aria-label="Less">&minus;</button>
-        <label><span class="cur">€</span><input type="text" inputmode="decimal" maxlength="4" data-stake aria-label="Price of the first move in euros" value="${typedStake(stake)}"></label>
-        <button class="round" data-more aria-label="More">+</button></div>
-      <div class="seg">${['0.01', '0.05', '0.25', '1', '5'].map((v) => `<button data-quick-stake="${parseUsd(v)}">€${v}</button>`).join('')}</div></div>
-    <div class="card"><b>2. Time for each player</b>
-      <div class="seg">${Object.entries(TIME_CONTROLS).map(([k, t]) => `<button data-tc="${k}" aria-pressed="${k === prefs.tc}">${t.label}</button>`).join('')}</div></div>
-    <div class="card terms" data-cost></div>
-    <details class="card"><summary>See pot calculation</summary><div data-graph></div></details>
-    <button class="primary big" data-create>Find a player</button>
-    <button class="friend-btn" data-friend>Play a friend</button>
-    </div>`;
-  const input = el.querySelector('[data-stake]');
-  const show = (from) => {
-    const step = stepOf(stake);
-    el.querySelector('[data-cost]').innerHTML = step == null ? '<p class="muted">Choose from €0.01 to €5.</p>'
-      : `<p class="muted">Each turn adds ${usd(stake)} more than the previous turn. White starts at ${usd(stake)}, Black adds ${usd(stake * 2)}, then White adds ${usd(stake * 3)}.</p>
-        <p class="muted">After 10 moves each, the 20 turns add up to ${usd(stake)} × 210 = <b>${usd(stake * potAt(20))}</b>. The winner takes the pot less the game fee (${cut}%, at least ${usd(minCut)}).</p>`;
-    el.querySelector('[data-graph]').innerHTML = step == null ? '' : potGraph(stake);
-    el.querySelector('[data-graph]').hidden = step == null;
-    el.querySelectorAll('[data-quick-stake]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.quickStake) === stake)));
-    el.querySelector('[data-create]').disabled = step == null;
-    el.querySelector('[data-friend]').disabled = step == null;
-    if (from !== input) input.value = typedStake(stake);
-  };
-  const set = (v, from) => {
-    stake = v;
-    show(from);
-    haptic('soft');
-  };
-  const nudge = (way) => {
-    const from = stepOf(stake) == null ? 0.5 : stake;
-    set((way > 0 ? NOTCHES.find((n) => n > from) : NOTCHES.findLast((n) => n < from)) ?? from);
-  };
-  el.querySelector('[data-less]').onclick = () => nudge(-1);
-  el.querySelector('[data-more]').onclick = () => nudge(1);
-  el.querySelectorAll('[data-quick-stake]').forEach((b) => (b.onclick = () => set(Number(b.dataset.quickStake))));
-  input.oninput = () => set(parseUsd(input.value), input);
-  el.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => {
-    prefs.tc = b.dataset.tc;
+  const friend = setupFriend;
+  el.innerHTML = `<h2>${friend ? 'Play a friend' : 'Play chess'}</h2>
+    <p class="muted">Choose a time to start. Every turn costs €0.05 in play money.</p>
+    <div class="play-times">${PLAY_TIMES.map(([tc, name, time]) => `<button class="card play-time" data-play-time="${tc}"><b>${name}</b><span>${time} per player</span><i>›</i></button>`).join('')}</div>
+    <p class="muted">Both players add €0.05 each turn to the pot. The winner takes the pot less the game fee.</p>`;
+  el.querySelectorAll('[data-play-time]').forEach((b) => (b.onclick = () => {
+    prefs.tc = b.dataset.playTime;
     save('prefs', prefs);
-    el.querySelectorAll('[data-tc]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    renderControls();
+    if (friend) createFriend(prefs.tc, 0.5);
+    else quickPlay(prefs.tc);
   }));
-  el.querySelector('[data-create]').onclick = () => openGame(prefs.tc, stake);
-  el.querySelector('[data-friend]').onclick = () => createFriend(prefs.tc, stake);
-  show();
 }
 
-function openCreate() {
+let setupFriend = false;
+function openCreate(friend = false) {
+  setupFriend = friend === true;
   if (net.blocked) return playInTelegram();
   if (!net.available) return notify('Online play needs the game server.');
   showTab('new');
@@ -976,7 +941,7 @@ function renderHome() {
       ${giftsOn && gifts?.ready && !net.blocked && !(offlineFor > 0) ? `<button class="card friend-open" data-daily><span><b>Daily gift</b><small>Day ${gifts.day} · ${money(gifts.stars)}</small></span><i>Take</i></button>` : ''}
       <div class="lhero"><span class="lfloor"></span><small>Online chess</small><strong>Play a game</strong>
         <img class="q" alt="" src="${PIECES.wQ}"><img class="p" alt="" src="${pileArt}"><img class="k" alt="" src="${PIECES.bK}">
-        <button class="lbig" data-new>${net.blocked ? 'Play in Telegram' : 'Set up a game'}</button></div>
+        <button class="lbig" data-new>${net.blocked ? 'Play in Telegram' : 'Play'}</button></div>
       <div class="ltiles">
         ${tile('data-new-friend', 'Play a friend', 'Invite by link', PIECES.wN)}
         ${tile('data-open', 'Join a game', 'See open games', clockArt, '<em data-live hidden></em>')}
@@ -990,7 +955,7 @@ function renderHome() {
   el.querySelector('[data-me]')?.addEventListener('click', () => showTab('profile'));
   el.querySelector('[data-games]')?.addEventListener('click', () => showTab('history'));
   el.querySelector('[data-new]').onclick = openCreate;
-  el.querySelector('[data-new-friend]').onclick = openCreate;
+  el.querySelector('[data-new-friend]').onclick = () => openCreate(true);
   el.querySelectorAll('.ltiles [data-go]').forEach((b) => (b.onclick = () => openPage(b.dataset.go)));
   el.querySelector('[data-tour]')?.addEventListener('click', () => { askTour(); showTab('tour'); });
   el.querySelector('[data-friend-open]')?.addEventListener('click', () => showTab('friend'));

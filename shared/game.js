@@ -4,6 +4,7 @@ import { MIN_STAKE, MAX_STAKE } from './money.js';
 
 export const TIME_CONTROLS = {
   '1+0': { base: 60_000, inc: 0, label: '1 min' },
+  '3+0': { base: 180_000, inc: 0, label: '3 min' },
   '3+2': { base: 180_000, inc: 2_000, label: '3 min +2s' },
   '5+0': { base: 300_000, inc: 0, label: '5 min' },
   '10+0': { base: 600_000, inc: 0, label: '10 min' },
@@ -17,10 +18,10 @@ export const START_CRYSTALS = 100;
 export const STEPS = [0.4, 2, 10, 20, 40, 80, 200]; // the buttons: 1c, 5c, 25c, 50c, $1, $2, $5
 export const stepOf = (units) => (typeof units === 'number' && units >= MIN_STAKE && units <= MAX_STAKE && Math.round(units * 10) / 10 === units ? units * 4 : null);
 
-export function createGame(tc = '5+0', step = 1) {
+export function createGame(tc = '5+0', step = 2) {
   if (!Object.hasOwn(TIME_CONTROLS, tc)) tc = '5+0';
   const { base } = TIME_CONTROLS[tc];
-  return { tc, moves: [], clocks: { w: base, b: base }, turnStartedAt: null, result: null, drawOffer: null, step, reserved: { w: 0, b: 0 } };
+  return { tc, moves: [], clocks: { w: base, b: base }, turnStartedAt: null, result: null, drawOffer: null, step, flat: true, reserved: { w: 0, b: 0 } };
 }
 
 export function replay(moves) {
@@ -32,7 +33,7 @@ export function replay(moves) {
 export const turnOf = (game) => (game.moves.length % 2 ? 'b' : 'w');
 // Inside a game, stars are counted in quarter stars (a step of 0.10 stars is 0.4 of them).
 // Each half-move adds `step` more to the pot than the one before.
-export const moveCost = (game) => (game.moves.length + 1) * (game.step ?? 1);
+export const moveCost = (game) => (game.flat ? 1 : game.moves.length + 1) * (game.step ?? 1);
 export const cents = (stars) => Math.round(stars * 100) / 100; // balances never drift past two decimals
 export const starsOf = (quarters) => cents(quarters / 4);
 

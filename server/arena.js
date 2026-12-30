@@ -177,6 +177,7 @@ export class Arena {
 
   createInvite(playerId, tc, stars) {
     if (!Object.hasOwn(TIME_CONTROLS, tc)) return this.error(playerId, 'bad_time_control');
+    stars = 0.5; // €0.05 per turn in every new game
     const step = stepOf(stars);
     if (step == null) return this.error(playerId, 'bad_stake');
     if (this.activeGame(playerId)) return this.broadcast(this.activeGame(playerId));
@@ -257,6 +258,7 @@ export class Arena {
   // Open games: the creator picks the stars and the clock, and anyone may join, whatever the Elo.
   open(playerId, tc, stars) {
     if (!Object.hasOwn(TIME_CONTROLS, tc)) return this.error(playerId, 'bad_time_control');
+    stars = 0.5;
     const step = stepOf(stars);
     if (step == null) return this.error(playerId, 'bad_stake');
     if (this.activeGame(playerId)) return this.broadcast(this.activeGame(playerId));
@@ -295,6 +297,7 @@ export class Arena {
   }
 
   start(a, b, tc, step = this.step, first = null, extra = {}) {
+    step = extra.tour ? 0 : 2;
     this.leaveQueue(a);
     this.leaveQueue(b);
     // Both are now busy: other "play again" requests with either of them are over.

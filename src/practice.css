@@ -4,3 +4,8 @@
 .play-intro { margin: 0 0 4px; }
 .play-intro h2 { margin: 0; font-size: 26px; }
 .play-intro p { margin: 4px 0 0; color: var(--muted); }
+.play-times { display: grid; gap: 10px; margin: 16px 0; }
+.play-time { display: grid; grid-template-columns: 1fr auto 20px; align-items: center; gap: 10px; text-align: left; min-height: 66px; padding: 14px 18px; }
+.play-time b { font-size: 20px; }
+.play-time span, .play-time i { color: var(--muted); }
+.play-time i { font-size: 24px; font-style: normal; }

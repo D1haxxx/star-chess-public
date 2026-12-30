@@ -137,8 +137,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   if (!(cashFee >= 0 && cashFee <= 100)) throw new Error('CASH_FEE_PERCENT must be a number from 0 to 100.');
   const minCut = Number(minimumCut);
   if (!(minCut >= 0 && minCut <= 1000)) throw new Error('MIN_CUT_CENTS must be a number of cents from 0 to 10000.');
-  const step = Number(starStep) * 4;
-  if (!Number.isInteger(step) || step < 1) throw new Error('STAR_STEP must be 0.25, 0.5, 0.75, 1 and so on.');
+  const step = 2; // €0.05 per turn in new games
   // The owner is one Telegram account. OWNER_ID names it outright. Otherwise the first account that
   // Telegram says has the owner's username is remembered by its number, which nobody else can take over.
   const adminName = unquote(ownerName).replace(/^@/, '').toLowerCase();
