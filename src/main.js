@@ -54,7 +54,8 @@ const $ = (s) => document.querySelector(s);
 // Quick Play and Pass and play are switched off: you create a game or join one. true brings them back.
 const SOLO = false;
 const RANK_ART = import.meta.glob('./art/rank-*.webp', { eager: true, query: '?url', import: 'default' });
-const rankArt = (name) => RANK_ART[`./art/rank-${String(name).toLowerCase()}.webp`] ?? RANK_ART['./art/rank-pawn.webp'];
+const titleArt = { Grandmaster: 'King', 'International Master': 'Queen', 'FIDE Master': 'Rook', 'Candidate Master': 'Bishop' };
+const rankArt = (name) => RANK_ART[`./art/rank-${String(titleArt[name] ?? name).toLowerCase()}.webp`] ?? RANK_ART['./art/rank-pawn.webp'];
 const TOPUP = 500;
 const MAX_STARS = 100_000;
 const PACKS = [[100, 'Pile', pileArt], [500, 'Sack', sackArt], [1000, 'Chest', chestArt]];
@@ -1673,7 +1674,7 @@ function renderPage() {
   if (tab === 'invite') invitePage($('#page'));
   if (tab === 'tour') tourPage($('#page'));
   if (tab === 'elo') eloPage($('#page'));
-  if (tab === 'practice' && !$('#page .practice-board')) practicePage($('#page'));
+  if (tab === 'practice' && !$('#page .practice-board')) practicePage($('#page'), me?.rating ?? 1200);
 }
 
 function historyPage(el) {

@@ -2,11 +2,11 @@
 import { Chess } from 'chess.js';
 import { Board } from './board.js';
 import { Engine } from './engine.js';
+import { botRating } from '../shared/bot-rating.js';
 import './practice.css';
 
 const engine = new Engine();
-const levels = { Easy: 9, Medium: 14, Hard: 19 };
-let level = 'Medium';
+let rating = 1200;
 let chess = new Chess();
 let board = null;
 let thinking = false;
@@ -29,9 +29,13 @@ async function reply() {
   const id = round;
   thinking = true;
   paint();
-  const result = await engine.search(chess.fen(), { depth: levels[level], replace: true });
-  if (id !== round) return;
   const legal = chess.moves({ verbose: true });
+  // Stockfish's Elo limiter starts at 1320. Below it, mix legal moves with shallow searches.
+  const search = rating >= 1400 || Math.random() < 0.05 + (rating - 100) / 1800;
+  const result = search ? await engine.search(chess.fen(), {
+    depth: rating >= 1400 ? 14 : 4 + Math.floor(rating / 200), elo: rating, replace: true,
+  }) : null;
+  if (id !== round) return;
   const uci = result?.best;
   const move = legal.find((m) => m.from + m.to + (m.promotion ?? '') === uci) ?? legal[Math.floor(Math.random() * legal.length)];
   if (move) { chess.move(move); last = { from: move.from, to: move.to }; }
@@ -47,12 +51,13 @@ function reset() {
   paint();
 }
 
-export function practicePage(el) {
+export function practicePage(el, playerRating) {
+  const target = botRating(playerRating);
+  if (rating !== target) { rating = target; reset(); }
   page = el;
   el.innerHTML = `<h2>Play the computer</h2>
     <p class="muted">Practice for free. No pot, rating changes or rewards.</p>
-    <div class="card practice-level"><b>Difficulty</b><div class="seg">${Object.keys(levels).map((name) =>
-      `<button data-level="${name}" aria-pressed="${name === level}">${name}</button>`).join('')}</div></div>
+    <div class="card practice-level"><b>Computer · ${rating} Elo</b><span class="muted">Matched to your nearest 100 Elo. Bot ratings are approximate.</span></div>
     <div class="board-wrap practice-board"><div class="board" aria-label="Practice chess board"></div></div>
     <p class="practice-status" role="status" data-practice-status></p>
     <button class="primary" data-practice-reset>New practice game</button>`;
@@ -65,11 +70,6 @@ export function practicePage(el) {
       paint();
       if (!chess.isGameOver()) void reply();
     },
-  });
-  el.querySelectorAll('[data-level]').forEach((b) => b.onclick = () => {
-    level = b.dataset.level;
-    el.querySelectorAll('[data-level]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    if (thinking) { reset(); }
   });
   el.querySelector('[data-practice-reset]').onclick = reset;
   paint();

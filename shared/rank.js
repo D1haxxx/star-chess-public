@@ -2,7 +2,8 @@
 export const PLACEMENT_GAMES = 5;
 export const PLACEMENT_K = 64;
 export const K = 32;
-export const RANKS = [[1800, 'King'], [1600, 'Queen'], [1400, 'Rook'], [1250, 'Bishop'], [1100, 'Knight'], [0, 'Pawn']];
+// Chessbuck titles are awarded by in-game rating.
+export const RANKS = [[2500, 'Grandmaster'], [2400, 'International Master'], [2300, 'FIDE Master'], [2200, 'Candidate Master'], [1800, 'King'], [1600, 'Queen'], [1400, 'Rook'], [1250, 'Bishop'], [1100, 'Knight'], [0, 'Pawn']];
 
 export const rankName = (rating) => RANKS.find(([from]) => rating >= from)[1];
 export const isPlacing = (games) => games < PLACEMENT_GAMES;

@@ -34,12 +34,15 @@ export class Engine {
   run() {
     if (this.job || !this.queue.length) return;
     this.job = this.queue.shift();
+    const elo = this.job.elo;
+    this.worker.postMessage(`setoption name UCI_LimitStrength value ${elo >= 1400 ? 'true' : 'false'}`);
+    if (elo >= 1400) this.worker.postMessage(`setoption name UCI_Elo value ${elo}`);
     this.worker.postMessage(`position fen ${this.job.fen}`);
     this.worker.postMessage(`go depth ${this.job.depth}`);
   }
 
   // `replace` drops whatever is waiting, for analysis that follows the board.
-  search(fen, { depth = 12, progress, replace = false } = {}) {
+  search(fen, { depth = 12, progress, replace = false, elo = null } = {}) {
     return new Promise((done) => {
       if (!this.worker) this.start();
       if (replace) {
@@ -47,7 +50,7 @@ export class Engine {
         this.queue = [];
         if (this.job) this.worker.postMessage('stop');
       }
-      this.queue.push({ fen, depth, progress, done });
+      this.queue.push({ fen, depth, progress, done, elo });
       this.run();
     });
   }
