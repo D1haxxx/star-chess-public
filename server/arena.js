@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { fromResult } from '../shared/odds.js';
 import { K, PLACEMENT_K, isPlacing, gamesPlayed } from '../shared/rank.js';
 import { replay, TIME_CONTROLS, createGame, applyMove, checkFlag, finish, turnOf, remaining, settlePot, stakeOf, cashOf, needStars, checkStars, checkShort, SHORT_MS, stepOf } from '../shared/game.js';
+import { houseMove } from './house-engine.js';
+const centsHouse = (n) => Math.round(n * 10) / 10;
+import { botRating } from '../shared/bot-rating.js';
 import { MIN_STAKE } from '../shared/money.js';
 
 export const MAX_RATING_GAP = 100;
@@ -17,6 +20,7 @@ const RATED_EVERY = 86_400_000; // one rated game a day between the same two pla
 
 export class Arena {
   constructor(store, send, { now = Date.now, isOnline = () => true, evaluate = null, cutPercent = 0, minCut = 0, step = 1, onCashout = () => {}, onSettled = () => [], onTopup = () => null, eloDue = () => false, onFriendWaiting = () => {}, crown = () => false, prize = () => null, cashFee = 0, daily = () => null, bonus = () => null, onLobby = () => {} } = {}) {
+    this.houseThinking = new Set();
     this.onLobby = onLobby;
     this.offers = new Map(); // creator id -> open game waiting for anyone to join
     this.bonus = bonus; // a promo code's extra stars on a top up
@@ -81,10 +85,11 @@ export class Arena {
       id: g.id,
       color,
       players: g.players,
-      opponentOnline: this.isOnline(playerId === g.white ? g.black : g.white),
+      opponentOnline: !!g.house || this.isOnline(playerId === g.white ? g.black : g.white),
       game: this.view(g.game, color),
       ratingChange: g.ratingChange ?? null,
       pot: g.pot ?? null,
+      house: !!g.house,
       tour: g.tour ?? null, // a tournament game: no stars, no "play again"
       now: this.now(),
     };
@@ -403,6 +408,9 @@ export class Arena {
           return this.settle(g);
         }
         g.game.drawOffer = null;
+      } else if (accept && g.house) {
+        this.send(playerId, { type: 'house_draw_declined' });
+        return;
       } else if (accept && g.game.moves.length >= 2) {
         const last = g.game.drawAsked?.[color];
         if (!offer && last != null && g.game.moves.length - last < DRAW_WAIT) return this.error(playerId, 'draw_wait');
@@ -473,6 +481,12 @@ export class Arena {
       g.pot = settlePot(g.game, stakes, this.cutPercent, this.minCut);
       for (const c of ['w', 'b']) if (!sides[c].unlimited && g.pot.delta[c]) this.store.addCrystals(sides[c].id, g.pot.delta[c]);
       if (g.pot.cut) this.store.takeFee(g.id, g.pot.cut);
+      if (g.house && result.reason !== 'aborted') {
+        const color = g.white === g.house ? 'w' : 'b';
+        // House net includes the fee. Report fees separately without double counting.
+        this.store.houseResult(g.id, centsHouse(g.pot.delta[color] + g.pot.cut));
+      }
+
       if (result.reason !== 'aborted') {
         const w = this.store.player(g.white);
         const b = this.store.player(g.black);
@@ -515,7 +529,11 @@ export class Arena {
     for (const q of [...this.queue]) {
       if (now - q.since < 10_000 || !this.isOnline(q.id)) continue;
       this.leaveQueue(q.id);
-      this.send(q.id, { type: 'computer_fallback', tc: q.tc });
+      if (this.activeGame(q.id)) continue;
+      const bot = 'house:' + randomUUID();
+      const rating = botRating(this.store.player(q.id).rating);
+      this.store.housePlayer(bot, rating);
+      this.start(q.id, bot, q.tc, 2, q.id, { house: bot });
     }
     for (const [id, r] of this.rematches) {
       if (now < r.expires) continue;
@@ -524,6 +542,15 @@ export class Arena {
     }
     if (now - (this.beaten ?? 0) >= 1000) this.heartbeat();
     for (const g of [...this.games.values()]) {
+      if (g.house && turnOf(g.game) === (g.white === g.house ? 'w' : 'b') && !this.houseThinking.has(g.id)) {
+        const ply = g.game.moves.length;
+        this.houseThinking.add(g.id);
+        const fen = replay(g.game.moves).fen();
+        houseMove(fen, this.store.player(g.house).rating).then((m) => {
+          if (!m || !this.games.has(g.id) || g.game.moves.length !== ply) return;
+          this.move(g.house, { gameId: g.id, from: m.from, to: m.to, promotion: m.promotion, ply });
+        }).catch(console.error).finally(() => this.houseThinking.delete(g.id));
+      }
       if (checkFlag(g.game, now) || checkShort(g.game, now)) this.settle(g);
       else if (!g.game.short && g.game.moves.length < 2 && now - g.waitingSince > FIRST_MOVE_MS) {
         finish(g.game, null, 'aborted', now);

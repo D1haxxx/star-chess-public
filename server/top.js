@@ -46,6 +46,7 @@ export class Top {
     for (const g of games) {
       if (!g.winner) continue;
       const [won, lost] = g.winner === 'w' ? [g.white, g.black] : [g.black, g.white];
+      if (won.startsWith('house:')) continue;
       const today = `${won} ${lost} ${Math.floor(g.updated / DAY)}`;
       if (counted.has(today)) continue;
       counted.add(today);

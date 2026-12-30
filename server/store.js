@@ -18,6 +18,7 @@ export class Store {
         active INTEGER NOT NULL, updated INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS photos (player_id TEXT PRIMARY KEY, url TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS ratings (player_id TEXT NOT NULL, rating INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS house_results (game_id TEXT PRIMARY KEY, net REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS fees (game_id TEXT PRIMARY KEY, amount INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS cashouts (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id TEXT NOT NULL, amount INTEGER NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS rated (pair TEXT NOT NULL, at INTEGER NOT NULL);
@@ -270,8 +271,19 @@ export class Store {
     this.db.prepare('INSERT INTO fees (game_id,amount) VALUES (?,?)').run(gameId, amount);
   }
 
+  housePlayer(id, rating) {
+    this.db.prepare('INSERT OR IGNORE INTO players (id,name,rating) VALUES (?,?,?)').run(id, 'Computer', rating);
+    this.setUnlimited(id, true);
+  }
+
+  houseResult(gameId, net) {
+    this.db.prepare('INSERT INTO house_results (game_id,net) VALUES (?,?)').run(gameId, net);
+  }
+
   ownerStats() {
-    return this.db.prepare('SELECT COUNT(*) AS matches, ROUND(COALESCE(SUM(amount),0),2) AS fees FROM fees').get();
+    const fees = this.db.prepare('SELECT COUNT(*) AS matches, ROUND(COALESCE(SUM(amount),0),2) AS fees FROM fees').get();
+    const house = this.db.prepare('SELECT COUNT(*) AS games, ROUND(COALESCE(SUM(net),0),2) AS net FROM house_results').get();
+    return { ...fees, house };
   }
 
   // Demo cash out: play stars leave the balance and get a reference in the history. Nothing is paid.

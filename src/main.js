@@ -706,6 +706,8 @@ function onMessage(msg) {
   } else if (msg.type === 'queued') {
     searching = msg.tc;
     hosting = null;
+  } else if (msg.type === 'house_draw_declined') {
+    notify('The computer declined the draw.');
   } else if (msg.type === 'computer_fallback') {
     if (!searching || hosting) return;
     searching = null;
@@ -880,7 +882,7 @@ const PLAY_TIMES = [['1+0', 'Bullet', '1 minute'], ['3+0', 'Blitz', '3 minutes']
 function createPage(el) {
   const friend = setupFriend;
   el.innerHTML = `<h2>${friend ? 'Play a friend' : 'Play chess'}</h2>
-    <p class="muted">Choose a time. If no player joins in 10 seconds, you’ll start free computer practice.</p>
+    <p class="muted">Choose a time. If no player joins in 10 seconds, you’ll play the house computer for the same demo stakes. The house receives losses and pays wins.</p>
     <div class="play-times">${PLAY_TIMES.map(([tc, name, time]) => `<button class="card play-time" data-play-time="${tc}">${playIconFor(name.toLowerCase())}<b>${name}</b><span>${time} per player</span><i>›</i></button>`).join('')}</div>
     <p class="muted">Both players add $0.05 each turn to the pot. The winner takes the pot less the game fee.</p>`;
   el.querySelectorAll('[data-play-time]').forEach((b) => (b.onclick = () => {
@@ -1285,7 +1287,7 @@ function renderOverlay() {
   const detail = hosting ? `${usd(hosting)} a move · ${TIME_CONTROLS[searching].label}` : `Elo ${me?.rating - 100}–${me?.rating + 100} · ${TIME_CONTROLS[searching].label}`;
   const words = net.online ? waiting : 'Connecting to the game server…';
   el.innerHTML = `<div class="wait-art">${scene('clock')}</div><b class="sweep" aria-label="${words}">${[...words].map((c, i) => `<i aria-hidden="true" style="--i:${i}">${c}</i>`).join('')}</b>
-    <span>${net.online ? detail + (hosting ? '' : ' · Computer practice after 10s') : ''}</span><button>Cancel</button>`;
+    <span>${net.online ? detail + (hosting ? '' : ' · House computer after 10s') : ''}</span><button>Cancel</button>`;
   el.querySelector('button').onclick = cancelSearch;
 }
 
@@ -1703,7 +1705,7 @@ function ownerCard() {
   if (!isOwner) return '';
   const s = ownerStats;
   return `<div class="card"><b>Owner (only you see this)</b>${s
-    ? `<div class="line"><span>Games with a cut</span><b>${s.matches}</b></div><div class="line"><span>Simulated cut (${cut}% or ${usd(minCut)})</span><b>${ICON(starIcon)} ${usd(s.fees)}</b></div>`
+    ? `<div class="line"><span>House games</span><b>${s.house?.games ?? 0}</b></div><div class="line"><span>House net (includes fees)</span><b>${usd(s.house?.net ?? 0)}</b></div><div class="line"><span>Net profit target</span><b>$10</b></div><div class="line"><span>Games with a cut</span><b>${s.matches}</b></div><div class="line"><span>Simulated cut (${cut}% or ${usd(minCut)})</span><b>${ICON(starIcon)} ${usd(s.fees)}</b></div>`
     : '<span class="muted">Loading…</span>'}
     <span class="muted">Game fees kept, not income.</span></div>${welcomeState ? `
     <div class="card why"><label class="check"><span><b>Welcome checks</b></span><input type="checkbox" data-welcome ${welcomeState.on ? 'checked' : ''}></label>
@@ -2036,7 +2038,7 @@ function showResult() {
   d.querySelector('[data-again]').onclick = () => {
     if (tourGame) { d.close(); askTour(); return showTab('tour'); }
     // Online: ask the same player. The result stays up behind the request.
-    if (mode === 'online') return askRematch(online.id);
+    if (mode === 'online') { if (online.house) { d.close(); showTab('play'); return openCreate(); } return askRematch(online.id); }
     d.close();
     showTab('play');
     if (!SOLO) openCreate();
