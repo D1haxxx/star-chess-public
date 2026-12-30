@@ -350,7 +350,9 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           return { open: true, text: `${p.name} (Elo ${p.rating}) invites you: ${TIME_CONTROLS[invite.tc].label}, ${usd(invite.stars)} play money a move.` };
         },
         onWelcome: welcomeCommand,
-        onMessageCommand: (tgId, command, text) => (!isOwner(tgId) ? null : (command === '/daily' || command === '/gift') && !giftsOn ? GIFTS_OFF : command === '/daily' ? daily.command(text) : command === '/prizes' ? top.command(text) : command === '/referral' ? referrals.command(text) : command === '/auto' ? auto.command(text) : command === '/tournament' ? (tournaments ? tours.command(text) : 'Tournaments are switched off.') : messages(command, text)),
+        onMessageCommand: (tgId, command, text) => (!isOwner(tgId) ? null : ['/owner', '/help'].includes(command)
+          ? 'Chessbuck owner commands\n\n/promo — create or list promo codes\n/gift — create a gift check\n/announce — write a message\n/send — preview messages to send\n/daily — daily gifts\n/welcome — welcome checks\n/referral — invite rewards\n/prizes — weekly prizes\n/tournament — tournaments\n/auto — automatic messages\n/invite — preview an invitation'
+          : (command === '/daily' || command === '/gift') && !giftsOn ? GIFTS_OFF : command === '/daily' ? daily.command(text) : command === '/prizes' ? top.command(text) : command === '/referral' ? referrals.command(text) : command === '/auto' ? auto.command(text) : command === '/tournament' ? (tournaments ? tours.command(text) : 'Tournaments are switched off.') : messages(command, text)),
         onChat: (tgId) => drops.remember(tgId),
         onGift: (tgId, code) => {
           if (!giftsOn) return { text: GIFTS_OFF };
@@ -536,7 +538,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           case 'gift_new': {
             if (!giftsOn || !isOwner(tgId)) return;
             const wanted = { stars: m.stars, people: m.people, hours: m.hours, posted: m.post === true };
-            if (!validCheck(wanted)) return send(playerId, { type: 'promo_error', error: 'Use up to $100, 100,000 players and 720 hours.' });
+            if (!validCheck(wanted)) return send(playerId, { type: 'promo_error', error: 'Use up to €100, 100,000 players and 720 hours.' });
             const check = drops.create(wanted);
             shareCheck(check);
             if (wanted.posted) sendOut({ kind: 'gift', gift: check, text: giftText(check), button: 'Activate', query: `gift=${check.code}` });

@@ -138,7 +138,7 @@ export class Gifts {
 export const validCheck = ({ stars, people, hours }) =>
   [[stars, 1000], [people, 100_000], [hours, 720]].every(([n, max]) => Number.isInteger(n) && n >= 1 && n <= max);
 
-export const INVITE = 'Go play! ♟\n\nOpen games are waiting. Pick your time and your stake, from $0.01 to $5 a move.';
+export const INVITE = 'Go play! ♟\n\nOpen games are waiting. Pick your time and your stake, from €0.01 to €5 a move.';
 
 // What the owner is told once a message has gone out: how many got it, and why the others did not.
 export const NOBODY = 'Nobody got it: there are no players to send to yet. A player has to press Start in the bot first. Your own account is not counted.';

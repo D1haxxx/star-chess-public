@@ -38,7 +38,7 @@ export class Tournaments {
     if (!whole(inMinutes, 0, 7 * 24 * 60)) return { error: 'The start is in 0 to 10080 minutes.' };
     if (!whole(minutes, 10, 180)) return { error: 'It lasts 10 to 180 minutes.' };
     if (!Object.hasOwn(TIME_CONTROLS, tc)) return { error: `The clock is one of ${Object.keys(TIME_CONTROLS).join(', ')}.` };
-    if (!Array.isArray(prizes) || !prizes.length || prizes.length > 10 || !prizes.every((n) => whole(n, 0, 10_000))) return { error: 'Give 1 to 10 prizes, each from $0 to $1,000.' };
+    if (!Array.isArray(prizes) || !prizes.length || prizes.length > 10 || !prizes.every((n) => whole(n, 0, 10_000))) return { error: 'Give 1 to 10 prizes, each from €0 to €1,000.' };
     const starts = this.now() + inMinutes * MIN;
     this.db.prepare('INSERT INTO tours (id,starts,ends,tc,prizes) VALUES (?,?,?,?,?)').run(randomUUID(), starts, starts + minutes * MIN, tc, JSON.stringify(prizes));
     return { tour: this.current() };

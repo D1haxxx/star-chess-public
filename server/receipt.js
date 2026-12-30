@@ -6,9 +6,10 @@ import { usd } from '../shared/money.js';
 import { promoInk } from '../shared/promo-ink.js';
 
 const font = fileURLToPath(new URL('./receipt/nunito-800.ttf', import.meta.url));
+const promoFont = fileURLToPath(new URL('./receipt/rubik-800.ttf', import.meta.url));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const draw = (width, height, body) => new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Nunito" font-weight="800">${body}</svg>`,
-  { font: { fontFiles: [font], loadSystemFonts: false, defaultFontFamily: 'Nunito' } }).render().asPng();
+const draw = (width, height, body, scale = 1) => new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Nunito" font-weight="800">${body}</svg>`,
+  { fitTo: { mode: 'width', value: width * scale }, font: { fontFiles: [font, promoFont], loadSystemFonts: false, defaultFontFamily: 'Nunito' } }).render().asPng();
 const banner = (name) => fileURLToPath(new URL(`./banners/${name}.png`, import.meta.url));
 const picture = (name) => `data:image/png;base64,${readFileSync(banner(name)).toString('base64')}`;
 
@@ -48,7 +49,7 @@ export const checkPng = ({ amount, number, players, at, name }) =>
 
 // A promo is printed on the same paper as the game's other checks.
 export function promoPng(p) {
-  return draw(1280, 720, `<image href="${picture('promo-paper')}" width="1280" height="720"/>${promoInk(p)}`);
+  return draw(1280, 720, `<image href="${picture('promo-paper')}" width="1280" height="720"/><g font-family="Chessbuck Promo">${promoInk(p)}</g>`, 2);
 }
 
 // The welcome check and the receipt: the words on the left are in the picture, the details go on its paper.
@@ -56,7 +57,7 @@ function slip({ art, amount, rows, stamp }) {
   const text = (x, y, size, fill, value, anchor = 'middle') => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${esc(value)}</text>`;
   const many = rows.length > 3;
   return draw(1280, 720, `<image href="${picture(art)}" width="1280" height="720"/>
-    ${text(952, 268, 100, '#3a1d0b', usd(amount))}${text(952, 308, 30, '#8a5a34', 'play dollars')}
+    ${text(952, 268, 100, '#3a1d0b', usd(amount))}${text(952, 308, 30, '#8a5a34', 'play euros')}
     <path d="M716 336h472" stroke="#c9a46a" stroke-width="3" stroke-dasharray="12 10"/>
     ${rows.map(([label, value], i) => { const y = many ? 384 + i * 39 : 396 + i * 58; return text(716, y, 29, '#8a5a34', label, 'start') + text(1188, y, 29, '#3a1d0b', value, 'end'); }).join('')}
     ${stamp ? `<rect x="716" y="566" width="472" height="58" rx="14" fill="none" stroke="#a8321e" stroke-width="4" stroke-dasharray="14 8"/>

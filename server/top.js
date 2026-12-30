@@ -123,7 +123,7 @@ export class Top {
     if (args[0] === 'on' || args[0] === 'off') this.set({ on: args[0] === 'on' });
     else if (args.length) {
       const prizes = args.map(parseUsd);
-      if (!validPrizes(prizes)) return 'Give ten amounts from $0 to $1,000 in steps of 10 cents, for places 1 to 10, for example: /prizes 30 20 15 5 5 5 5 5 5 5';
+      if (!validPrizes(prizes)) return 'Give ten amounts from €0 to €1,000 in steps of 10 cents, for places 1 to 10, for example: /prizes 30 20 15 5 5 5 5 5 5 5';
       this.set({ prizes });
     }
     const { on, prizes } = this.settings();

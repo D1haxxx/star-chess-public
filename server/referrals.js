@@ -106,7 +106,7 @@ export class Referrals {
     else if (first === 'percent' && (second === 'on' || second === 'off')) this.set({ percentOn: second === 'on' });
     else if (first) {
       const stars = parseUsd(first);
-      if (!validReward(stars)) return 'Give an amount from $0.10 to $100 in steps of 10 cents, for example: /referral 1';
+      if (!validReward(stars)) return 'Give an amount from €0.10 to €100 in steps of 10 cents, for example: /referral 1';
       this.set({ stars });
     }
     const { on, stars, percentOn, percent } = this.settings();

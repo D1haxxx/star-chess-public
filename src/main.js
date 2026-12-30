@@ -14,6 +14,7 @@ import pileArt from './art/pile.webp';
 import sackArt from './art/sack.webp';
 import chestArt from './art/chest.webp';
 import giftArt from './art/gift.webp';
+import verifiedCheck from './art/verified-check.svg';
 import ticketArt from './art/ticket.webp';
 import { scene, backdrop, wind } from './scene.js';
 import crownArt from './art/crown.webp';
@@ -41,6 +42,7 @@ import { initSocial, onSocial, myInvite, createFriend, friendPage, topPage, invi
 import { initTour, onTour, tourCard, tourPage, tourKey, askTour, ownerTourCard, wireOwnerTour, toursOn } from './tour.js';
 import { initOwnerTest, onOwnerTest, askOwnerTest, ownerPage, ownerTab, wireOwnerTest } from './ownertest.js'; // ownertest
 import { initElo, onElo, eloPage, offerElo } from './elotest.js';
+import { practicePage } from './practice.js';
 import { initTelegram, initData, backButton, haptic, shareToChat } from './telegram.js';
 import './dollars.css';
 import { punch, mateCamera, slam, flyCoins, rise, payday, initTouch } from './motion.js';
@@ -364,7 +366,7 @@ function celebrate() {
 }
 
 let topped = null;
-const toppedUp = (amount) => moment({ art: amount >= 1000 ? chestArt : amount >= 500 ? sackArt : pileArt, title: `+${usd(amount)}`, sub: 'play dollars', to: '#wallet' });
+const toppedUp = (amount) => moment({ art: amount >= 1000 ? chestArt : amount >= 500 ? sackArt : pileArt, title: `+${usd(amount)}`, sub: 'play euros', to: '#wallet' });
 function topup(amount = TOPUP, color = turnOf(local.game)) {
   if (mode === 'online' || (me && mode !== 'local')) {
     if (!net.send({ type: 'topup', amount })) return notify('Not connected. Try again in a moment.');
@@ -380,7 +382,7 @@ function topup(amount = TOPUP, color = turnOf(local.game)) {
 
 const feeOf = () => me?.cashFee ?? 5;
 
-// Demo cash out. It moves play dollars into a demo wallet and records it. Nothing is paid.
+// Demo cash out. It moves play euros into a demo wallet and records it. Nothing is paid.
 function cashOut(amount, way) {
   if (me) return net.send({ type: 'cashout', amount, way }) || notify('Not connected. Try again in a moment.');
   const count = load('cashouts', []);
@@ -424,7 +426,7 @@ const ERRORS = {
   cashout_in_game: 'Finish your game before cashing out.',
   cashout_amount: 'Enter an amount you have.',
   offer_gone: 'That game is gone. Pick another.',
-  bad_stake: 'Choose from $0.01 to $5 a move.',
+  bad_stake: 'Choose from €0.01 to €5 a move.',
   draw_wait: 'You can offer a draw again in a few moves.',
   telegram_only: 'Open Chessbuck from your Telegram bot to show your name and photo and play online.',
   sign_in_failed: 'Telegram sign in failed: this game is connected to a different bot than the one you opened it from.',
@@ -449,26 +451,26 @@ const claimCheck = () => {
 };
 const checkCard = () =>
   check && !check.claimedAt
-    ? `<div class="card why check-card"><img alt="" src="${giftArt}"><strong>Welcome check</strong><span>${money(check.amount)} of play money.</span><button class="primary" data-claim>Add ${money(check.amount)}</button></div>`
+    ? `<div class="card why check-card"><img alt="" src="${verifiedCheck}"><strong>Welcome check</strong><span>${money(check.amount)} of play money.</span><button class="primary" data-claim>Add ${money(check.amount)}</button></div>`
     : '';
 
 const giftCard = () =>
   gift
-    ? `<div class="card why check-card"><img alt="" src="${giftArt}"><strong>Gift check</strong><span>${money(gift.stars)} of play money.</span><button class="primary" data-gift>Add ${money(gift.stars)}</button></div>`
+    ? `<div class="card why check-card"><img alt="" src="${verifiedCheck}"><strong>Gift check</strong><span>${money(gift.stars)} of play money.</span><button class="primary" data-gift>Add ${money(gift.stars)}</button></div>`
     : '';
 
 const describe = (p) =>
   `+${usd(p.bonus)}${p.requireTopup === 0 ? ' when claimed' : p.min ? ` on a top up of ${usd(p.min)} or more` : ' on a top up'}${p.firstOnly ? ', first top up only' : ''}`;
 
-// Codes arrive only by link. The Dollars page just shows the one that is waiting.
+// Codes arrive only by link. The Euros page just shows the one that is waiting.
 const promoCard = () =>
   me && promo ? `<div class="card why"><strong class="with-art"><img alt="" src="${ticketArt}">Promo code</strong><span>${esc(promo.code)} applied: ${esc(describe(promo))}.</span></div>` : '';
 
 const chip = (key, value, label) => `<button type="button" data-gc="${key}" data-v="${value}" aria-pressed="${giftForm[key] === value && !(key === 'stars' && giftForm.other)}">${label}</button>`;
 const giftOwnerCards = () => (!ownerGifts ? '' : `
     <form class="card why" data-newgift><b>New gift check</b>
-      <span class="muted">Play dollars each</span>
-      <div class="seg steps three">${['0.50', '1', '1.50', '2.50', '5', '10'].map((n) => chip('stars', n, `$${n}`)).join('')}</div>
+      <span class="muted">Play euros each</span>
+      <div class="seg steps three">${['0.50', '1', '1.50', '2.50', '5', '10'].map((n) => chip('stars', n, '€' + n)).join('')}</div>
       <label class="field"><span>Other amount</span><input type="text" inputmode="decimal" maxlength="6" data-gi="other" value="${esc(giftForm.other)}"></label>
       <label class="field"><span>How many players</span><input type="text" inputmode="numeric" maxlength="6" data-gi="people" value="${esc(giftForm.people)}"></label>
       <span class="muted">Open for</span>
@@ -538,9 +540,9 @@ const activityCards = () => (!ownerActivity ? '' : `
 const promoOwnerCards = () => `
     <form class="card why" data-newpromo><b>New promo code</b>
       <label class="field"><span>Code</span><input type="text" name="code" maxlength="24" autocomplete="off"></label>
-      <label class="field"><span>Bonus, $</span><input type="text" name="bonus" inputmode="decimal" value="20"></label>
+      <label class="field"><span>Bonus, €</span><input type="text" name="bonus" inputmode="decimal" value="20"></label>
       <label class="check"><span>Require a top up to claim</span><input type="checkbox" name="requireTopup" checked></label>
-      <label class="field"><span>Smallest top up, $</span><input type="text" name="min" inputmode="decimal" value="100"></label>
+      <label class="field"><span>Smallest top up, €</span><input type="text" name="min" inputmode="decimal" value="100"></label>
       <label class="field"><span>How many people</span><input type="text" name="uses" inputmode="numeric" value="100"></label>
       <label class="field"><span>Last day (optional)</span><input type="date" name="ends"></label>
       <label class="check"><span>First top up only</span><input type="checkbox" name="firstOnly" checked></label>
@@ -671,18 +673,18 @@ function onMessage(msg) {
     queueMicrotask(() => shareToChat(msg.prepared, msg.url));
   } else if (msg.type === 'claimed') {
     check = msg.check;
-    queueMicrotask(() => { notify(`Welcome check added: ${money(check.amount)}.`); moment({ art: chestArt, title: `+${money(check.amount)}`, sub: 'play dollars', to: '#wallet', ms: 1600 }); celebrate(); renderPage(); });
+    queueMicrotask(() => { notify(`Welcome check added: ${money(check.amount)}.`); moment({ art: chestArt, title: `+${money(check.amount)}`, sub: 'play euros', to: '#wallet', ms: 1600 }); celebrate(); renderPage(); });
   } else if (msg.type === 'promo') {
     if (msg.promo) promo = msg.promo;
     queueMicrotask(() => { if (msg.error) notify(msg.error); renderPage(); if (!msg.error && !$('#gate')) moment({ art: ticketArt, title: msg.promo.code, sub: describe(msg.promo), tone: 'violet', ms: 1600 }); });
   } else if (msg.type === 'daily') {
     if (msg.error) notify(msg.error);
-    else moment({ art: chestArt, title: `+${money(msg.stars)}`, sub: 'play dollars', to: '#wallet', ms: 1600 });
+    else moment({ art: chestArt, title: `+${money(msg.stars)}`, sub: 'play euros', to: '#wallet', ms: 1600 });
     homeKey = '';
     renderHome();
   } else if (msg.type === 'gift') {
     gift = null;
-    queueMicrotask(() => { notify(msg.error ?? `Gift check added: ${money(msg.stars)}.`); if (!msg.error) { moment({ art: NIGHT['./art/night/dgift.png'], title: `+${money(msg.stars)}`, sub: 'play dollars', to: '#wallet', ms: 1600 }); celebrate(); } renderPage(); });
+    queueMicrotask(() => { notify(msg.error ?? `Gift check added: ${money(msg.stars)}.`); if (!msg.error) { moment({ art: NIGHT['./art/night/dgift.png'], title: `+${money(msg.stars)}`, sub: 'play euros', to: '#wallet', ms: 1600 }); celebrate(); } renderPage(); });
   } else if (msg.type === 'bonus') {
     promo = null;
     queueMicrotask(() => { notify(`Code ${msg.code}: ${usd(msg.bonus)} extra added.`); celebrate(); renderPage(); moment({ art: sackArt, title: `+${usd(msg.bonus)}`, sub: 'bonus', to: '#wallet' }); });
@@ -776,7 +778,7 @@ function quickPlay(tc) {
 }
 
 // An open game: you choose the stars and the clock, then anyone can join it.
-const needMoney = () => notify('You need at least $0.01 of play money to start a game.', [['Get dollars', () => { dollarsTab = false; showTab('stars'); }]]);
+const needMoney = () => notify('You need at least €0.01 of play money to start a game.', [['Get euros', () => { dollarsTab = false; showTab('stars'); }]]);
 
 function openGame(tc, stars) {
   if (net.blocked) return playInTelegram();
@@ -807,7 +809,7 @@ const GY = (n) => 96 - (potAt(n) / potAt(GRAPH_MOVES)) * 84;
 const potLine = Array.from({ length: GRAPH_MOVES + 1 }, (_, n) => `${n ? 'L' : 'M'}${GX(n)},${GY(n).toFixed(1)}`).join('');
 const potDot = (n, cls) => `<i class="dot ${cls}" style="left:${(n / GRAPH_MOVES) * 100}%;top:${GY(n).toFixed(1)}px"></i>`;
 const potGraph = (stake) => `<div class="graph">
-  <div class="ghead"><small>Pot if you both play 10 moves</small><b>${usd(stake * potAt(GRAPH_MOVES))}</b></div>
+  <div class="ghead"><small>Pot after 10 moves each (20 turns)</small><b>${usd(stake * potAt(GRAPH_MOVES))}</b></div>
   <div class="gplot"><svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">
     <defs><linearGradient id="potfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fdc93" stop-opacity=".34"/><stop offset="1" stop-color="#6fdc93" stop-opacity="0"/></linearGradient></defs>
     <path class="rule" d="M0,12H300M0,40H300M0,68H300M0,96H300" vector-effect="non-scaling-stroke"/>
@@ -868,25 +870,26 @@ function openGamesPage(el) {
 
 function createPage(el) {
   if (el.querySelector('[data-stake]')) return;
-  el.innerHTML = `<h2>New game</h2>
+  el.innerHTML = `<h2>Set up your game</h2><p class="muted">Choose the starting cost and time, then invite a friend or wait for a player.</p>
     <div class="create-form">
-    <div class="card"><span class="muted">Price of the first move</span>
+    <div class="card"><b>1. Starting cost per turn</b>
       <div class="stepper-big"><button class="round" data-less aria-label="Less">&minus;</button>
-        <label><span class="cur">$</span><input type="text" inputmode="decimal" maxlength="4" data-stake aria-label="Price of the first move in dollars" value="${typedStake(stake)}"></label>
+        <label><span class="cur">€</span><input type="text" inputmode="decimal" maxlength="4" data-stake aria-label="Price of the first move in euros" value="${typedStake(stake)}"></label>
         <button class="round" data-more aria-label="More">+</button></div>
-      <div class="seg">${['0.01', '0.05', '0.25', '1'].map((v) => `<button data-quick-stake="${parseUsd(v)}">$${v}</button>`).join('')}</div></div>
-    <div class="card"><span class="muted">Time for each player</span>
+      <div class="seg">${['0.01', '0.05', '0.25', '1', '5'].map((v) => `<button data-quick-stake="${parseUsd(v)}">€${v}</button>`).join('')}</div></div>
+    <div class="card"><b>2. Time for each player</b>
       <div class="seg">${Object.entries(TIME_CONTROLS).map(([k, t]) => `<button data-tc="${k}" aria-pressed="${k === prefs.tc}">${t.label}</button>`).join('')}</div></div>
-    <div class="card" data-graph></div>
     <div class="card terms" data-cost></div>
-    <button class="primary big" data-create>Create game</button>
+    <details class="card"><summary>See pot calculation</summary><div data-graph></div></details>
+    <button class="primary big" data-create>Find a player</button>
     <button class="friend-btn" data-friend>Play a friend</button>
     </div>`;
   const input = el.querySelector('[data-stake]');
   const show = (from) => {
     const step = stepOf(stake);
-    el.querySelector('[data-cost]').innerHTML = step == null ? '<p class="muted">Choose from $0.01 to $5.</p>'
-      : `<p class="muted">Move 1 costs ${usd(stake)}, move 2 costs ${usd(stake * 2)}, move 3 costs ${usd(stake * 3)}, and so on. Each move you play goes into one pot. The winner takes it. Game fee ${cut}%, at least ${usd(minCut)}.</p>`;
+    el.querySelector('[data-cost]').innerHTML = step == null ? '<p class="muted">Choose from €0.01 to €5.</p>'
+      : `<p class="muted">Each turn adds ${usd(stake)} more than the previous turn. White starts at ${usd(stake)}, Black adds ${usd(stake * 2)}, then White adds ${usd(stake * 3)}.</p>
+        <p class="muted">After 10 moves each, the 20 turns add up to ${usd(stake)} × 210 = <b>${usd(stake * potAt(20))}</b>. The winner takes the pot less the game fee (${cut}%, at least ${usd(minCut)}).</p>`;
     el.querySelector('[data-graph]').innerHTML = step == null ? '' : potGraph(stake);
     el.querySelector('[data-graph]').hidden = step == null;
     el.querySelectorAll('[data-quick-stake]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.quickStake) === stake)));
@@ -966,15 +969,17 @@ function renderHome() {
   const doors = me ? homeDoors() : [];
   const tile = (attr, title, sub, art, extra = '') => `<button class="ltile" ${attr}>${extra}<b>${title}</b><small>${sub}</small><img alt="" src="${art}"></button>`;
   el.innerHTML = `<div class="col main-col">
+      <div class="play-intro"><h2>Play chess</h2><p>Choose an opponent to get started.</p></div>
       ${giftCard()}${checkCard()}${tourCard()}
       ${myInvite() ? '<button class="card friend-open" data-friend-open><span><b>Your friend link is open</b><small>Waiting for your friend</small></span><i>Open</i></button>' : ''}
       ${giftsOn && gifts?.ready && !net.blocked && !(offlineFor > 0) ? `<button class="card friend-open" data-daily><span><b>Daily gift</b><small>Day ${gifts.day} · ${money(gifts.stars)}</small></span><i>Take</i></button>` : ''}
-      <div class="lhero"><span class="lfloor"></span><small>Winner takes</small><strong>the pot</strong>
+      <div class="lhero"><span class="lfloor"></span><small>Online chess</small><strong>Play a game</strong>
         <img class="q" alt="" src="${PIECES.wQ}"><img class="p" alt="" src="${pileArt}"><img class="k" alt="" src="${PIECES.bK}">
-        <button class="lbig" data-new>${net.blocked ? 'Play in Telegram' : 'Create game'}</button></div>
+        <button class="lbig" data-new>${net.blocked ? 'Play in Telegram' : 'Set up a game'}</button></div>
       <div class="ltiles">
-        ${tile('data-new-friend', 'Friend', 'Send a link', PIECES.wN)}
-        ${tile('data-open', 'Open games', 'Join now', clockArt, '<em data-live hidden></em>')}
+        ${tile('data-new-friend', 'Play a friend', 'Invite by link', PIECES.wN)}
+        ${tile('data-open', 'Join a game', 'See open games', clockArt, '<em data-live hidden></em>')}
+        ${tile('data-practice', 'Computer', 'Free practice', PIECES.wK)}
         ${doors.map((d) => tile(`data-go="${d.page}"`, d.page === 'top' ? 'Most wins' : 'Invite', d.sub, d.page === 'top' ? trophyArt : chestArt)).join('')}
       </div>
       ${net.blocked ? whyCard() : ''}
@@ -989,6 +994,7 @@ function renderHome() {
   el.querySelector('[data-tour]')?.addEventListener('click', () => { askTour(); showTab('tour'); });
   el.querySelector('[data-friend-open]')?.addEventListener('click', () => showTab('friend'));
   el.querySelector('[data-open]').onclick = () => showTab('open');
+  el.querySelector('[data-practice]').onclick = () => showTab('practice');
   el.querySelector('[data-daily]')?.addEventListener('click', () => { if (!net.send({ type: 'daily' })) notify('Not connected. Try again in a moment.'); });
   el.querySelector('[data-quick]')?.addEventListener('click', () => (net.blocked ? playInTelegram() : quickPlay(prefs.tc)));
   el.querySelector('[data-local]')?.addEventListener('click', () => (localActive() ? resumeLocal() : startLocal()));
@@ -1467,7 +1473,7 @@ function renderWallet() {
     el.classList.add('pulse');
   }
   el.classList.toggle('huge', value >= BIG);
-  if (value < 10_000) return countMoney(number, value); // under $1,000 in full
+  if (value < 10_000) return countMoney(number, value); // under €1,000 in full
   // Big balances are shortened so the pot beside them keeps its full size.
   cancelAnimationFrame(number.raf);
   number.dataset.value = value;
@@ -1489,7 +1495,7 @@ function countMoney(el, value, ms = 600) {
   el.raf = requestAnimationFrame(frame);
 }
 
-// $1.2K, $10K, or the infinity sign for the hidden command. Rounded down, never up.
+// €1.2K, €10K, or the infinity sign for the hidden command. Rounded down, never up.
 function short$(n) {
   if (n >= BIG) return '\u221e';
   return `$${Math.floor(n / 1000) / 10}K`;
@@ -1628,11 +1634,11 @@ function showTab(name, onBoard = false) {
   document.body.classList.toggle('table', table);
   document.body.classList.toggle('at-home', home);
   document.body.classList.toggle('onboard', name === 'elo');
-  $('#back').hidden = !table && !['new', 'open', 'friend', 'top', 'invite', 'tour'].includes(name);
+  $('#back').hidden = !table && !['new', 'open', 'friend', 'top', 'invite', 'tour', 'practice'].includes(name);
   if (changed) {
     scrollTo(0, 0);
     // Forces the page to be built afresh, so its entrance plays.
-    if (name === 'new' || name === 'open') $('#page').replaceChildren();
+    if (name === 'new' || name === 'open' || name === 'practice') $('#page').replaceChildren();
     if (name === 'open') net.send({ type: 'lobby' });
     const shown = home ? $('#home') : table ? $('main') : $('#page');
     shown.classList.remove('enter');
@@ -1667,6 +1673,7 @@ function renderPage() {
   if (tab === 'invite') invitePage($('#page'));
   if (tab === 'tour') tourPage($('#page'));
   if (tab === 'elo') eloPage($('#page'));
+  if (tab === 'practice' && !$('#page .practice-board')) practicePage($('#page'));
 }
 
 function historyPage(el) {
@@ -1748,7 +1755,7 @@ function ownerCard() {
 // What can be cashed out: the real balance, even with the hidden command on.
 const account = () => (me ? cents(me.crystals - (online ? held(online.game, online.color) : 0)) : wallet('w'));
 
-// Ways to move play dollars. All of them are practice: nothing is charged or paid, and no details are asked.
+// Ways to move play euros. All of them are practice: nothing is charged or paid, and no details are asked.
 const WAYS = { stars: 'Stars', ton: 'TON', usdt: 'USDT', card: 'Card' };
 let topWay = 'stars';
 let outWay = 'ton';
@@ -1770,7 +1777,7 @@ function starsPage(el) {
   const blocked = me ? playingOnline : localActive();
   const typed = el.querySelector('[data-amount]')?.value ?? '';
   const other = el.querySelector('[data-other]')?.value ?? '';
-  el.innerHTML = `<h2>Play dollars</h2>
+  el.innerHTML = `<h2>Play euros</h2>
     <div class="card balance"><img alt="" src="${starIcon}"><strong>${money(me ? online$() : wallet('w'))}</strong>${pot ? `<span class="muted">${usd(pot)} in the pot</span>` : ''}</div>
     ${rows.length > 1 ? `<div class="card">${rows.map(([k, v]) => `<div class="line"><span>${k}</span><b>${money(v)}</b></div>`).join('')}</div>` : ''}
     ${promoCard()}
@@ -1778,13 +1785,13 @@ function starsPage(el) {
     ${wayRow('topway', topWay)}
     <div class="packs small">${PACKS.map(([amount, name, art]) => `<button data-pack="${amount}" aria-label="Add ${usd(amount)}"><img class="art" alt="" src="${art}">
       <strong>${usd(amount)}</strong></button>`).join('')}</div>
-    <div class="card cash"><div class="cash-row"><label class="field"><span class="cur">$</span><input type="text" inputmode="decimal" maxlength="6" data-other aria-label="Other amount to add" placeholder="Other: 1 to 100" value="${esc(other)}"></label>
+    <div class="card cash"><div class="cash-row"><label class="field"><span class="cur">€</span><input type="text" inputmode="decimal" maxlength="6" data-other aria-label="Other amount to add" placeholder="Other: 1 to 100" value="${esc(other)}"></label>
       <button class="primary" data-add>Add</button></div>
       </div>
     <h3>Cash out</h3>
     ${wayRow('outway', outWay)}
     <div class="card cash">
-      <div class="cash-row"><label class="field"><span class="cur">$</span><input type="text" inputmode="decimal" maxlength="9" data-amount aria-label="Amount to cash out" placeholder="${(most / 10).toFixed(2)}" value="${esc(typed)}" ${blocked ? 'disabled' : ''}></label>
+      <div class="cash-row"><label class="field"><span class="cur">€</span><input type="text" inputmode="decimal" maxlength="9" data-amount aria-label="Amount to cash out" placeholder="${(most / 10).toFixed(2)}" value="${esc(typed)}" ${blocked ? 'disabled' : ''}></label>
       <button class="primary" data-cashout ${blocked || !most ? 'disabled' : ''}>Cash out</button></div>
       <span class="muted">${blocked ? 'Finish your game first.' : `Fee ${feeOf()}%`}</span></div>
     ${history.length ? `<div class="card history"><div class="line"><span>Cashed out</span><b>${usd(total)}</b></div>${
@@ -1823,7 +1830,7 @@ function starsPage(el) {
   el.querySelector('[data-add]').onclick = () => {
     const input = el.querySelector('[data-other]');
     const amount = parseUsd(input.value);
-    if (!Number.isInteger(amount) || amount < 10 || amount > 1000) return notify('Choose $1 to $100.');
+    if (!Number.isInteger(amount) || amount < 10 || amount > 1000) return notify('Choose €1 to €100.');
     input.value = '';
     add(amount, el.querySelector('[data-add]'));
   };
@@ -1956,7 +1963,7 @@ function ageGate(declined = false) {
   gate.innerHTML = declined
     ? `<h2>18 and over only</h2><p>Chessbuck is for adults, so you can’t play.</p><button data-back>Go back</button>`
     : `<div class="gate-art">${backdrop('play')}${scene('hero')}</div><h2>Welcome to Chessbuck</h2>
-      <div class="gate-points"><span><img alt="" src="${PIECES.wN}">Chess with friends</span><span><img alt="" src="${starIcon}">Play dollars in the pot</span><span><img alt="" src="${trophyArt}">Play money only</span></div>
+      <div class="gate-points"><span><img alt="" src="${PIECES.wN}">Chess with friends</span><span><img alt="" src="${starIcon}">Play euros in the pot</span><span><img alt="" src="${trophyArt}">Play money only</span></div>
       <h3>Before you play</h3><ul class="terms">${terms({ cut, minCut, step: starsOf(step) }).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
       <button class="primary big" data-yes autofocus>I’m over 18 and I accept</button><button data-no>Decline</button>`;
   gate.querySelector('[data-yes]')?.addEventListener('click', () => {
@@ -1990,7 +1997,7 @@ function showPlay() {
     <div class="row seg">${Object.entries(TIME_CONTROLS).map(([k, t]) => `<button data-tc="${k}" aria-pressed="${k === prefs.tc}">${t.label}</button>`).join('')}</div>
     ${whyCard(false)}
     ${net.available ? `<button class="primary big" data-quick>${net.blocked ? 'Play in Telegram' : 'Quick Play online'}</button>${net.blocked ? '' : '<button data-lobby>Create a game</button>'}` : ''}
-    <p class="muted">Every move adds to the pot and the winner takes it, less ${cut}%. You can lose your play dollars.</p>
+    <p class="muted">Every move adds to the pot and the winner takes it, less ${cut}%. You can lose your play euros.</p>
     <p class="muted">${net.available ? `Pairs you with a live player within 100 Elo${me ? ` of your ${me.rating}` : ''}.` : 'This copy has no game server, so it plays pass and play only.'}</p>
     ${online && !online.game.result ? '<button class="primary" data-return>Return to your online game</button>' : ''}
     ${localActive() && (mode !== 'local' || local.paused) ? '<button data-resume>Resume pass and play</button>' : ''}

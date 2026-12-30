@@ -4,9 +4,11 @@
 import './ownertest.css';
 import coinArt from './art/dollar.webp';
 import { starCents, starsForCents } from '../shared/stars.js';
+import { paymentMoment } from './payment-moment.js';
 
 let app = null; // { net, notify, esc, rerender }
 let data = { payments: [], ton: null, cents: 0, note: '' };
+let lastBalance = null;
 let way = 'stars'; // what the top up is paid with: Stars, TON or USDT
 let coin = 'TON'; // what the cash out is paid in
 let confirming = false;
@@ -38,14 +40,15 @@ export function ownerTab(button) {
 
 // "1,000" means a thousand; otherwise a comma is a decimal point. In cents, or nothing.
 const cents = (name) => {
-  const text = typed[name].trim().replace(/^\$/, '');
+  const text = typed[name].trim().replace(/^[€$]/, '');
   const n = /^\d{1,3}(,\d{3})+$/.test(text) ? text.replaceAll(',', '') : text.replace(',', '.');
   return /^\d*(\.\d{0,2})?$/.test(n) && Number(n) > 0 ? Math.round(Number(n) * 100) : 0;
 };
 
 const field = (name, label) => `<label class="field"><span>${label}</span><input type="text" inputmode="decimal" maxlength="7" autocomplete="off" data-xfield="${name}" value="${app.esc(typed[name])}"></label>`;
 const off = () => (waiting ? 'disabled' : '');
-const choice = (attr, options, on) => `<div class="xt-row">${options.map((key) => `<button ${attr}="${key === 'Stars' ? 'stars' : key}" aria-pressed="${key === on || (key === 'Stars' && on === 'stars')}">${key}</button>`).join('')}</div>`;
+const coinName = (key) => key === 'TON' ? 'Gram (TON)' : key;
+const choice = (attr, options, on) => `<div class="xt-row">${options.map((key) => `<button ${attr}="${key === 'Stars' ? 'stars' : key}" aria-pressed="${key === on || (key === 'Stars' && on === 'stars')}">${key === 'Stars' ? key : coinName(key)}</button>`).join('')}</div>`;
 const note = (section) => (noteIn !== section ? '' : waiting ? '<p class="xt-note">Working…</p>' : data.note ? `<p class="xt-note">${app.esc(data.note)}</p>` : '');
 
 // What the chosen dollars cost in the chosen way of paying. The button says exactly that.
@@ -61,7 +64,7 @@ function payment() {
   if (!price(way)) return { label: data.ton?.problem ? `${way} is not set up` : 'Getting the price…' };
   const { min, max } = data.ton.topUp;
   if (amount < min || amount > max) return { label: `${whole(min)} to ${whole(max)} with ${way}` };
-  return { ok: true, amount, label: `Pay ${amountOf(coinsFor(amount), way)} test ${way}` };
+  return { ok: true, amount, label: `Pay ${amountOf(coinsFor(amount), way)} test ${coinName(way)}` };
 }
 
 function topPart() {
@@ -92,7 +95,7 @@ function cashOut() {
 function quote() {
   const value = cents('out') / 100 / price(coin);
   const cost = (value * data.ton.feePercent) / 100;
-  const line = (title, n) => `<div class="line"><span>${title}</span><b>${value ? `${amountOf(n, coin)} test ${coin}` : '–'}</b></div>`;
+  const line = (title, n) => `<div class="line"><span>${title}</span><b>${value ? `${amountOf(n, coin)} test ${coinName(coin)}` : '–'}</b></div>`;
   return `${line(`Commission ${data.ton.feePercent}%`, cost)}${line('You get', value - cost)}`;
 }
 
@@ -213,6 +216,8 @@ function pay(link) {
 // True when the message was one of these.
 export function onOwnerTest(msg) {
   if (msg.type !== 'test') return false;
+  if (lastBalance !== null && msg.cents - lastBalance >= 500) paymentMoment(msg.cents - lastBalance);
+  lastBalance = msg.cents;
   waiting = false;
   data = { payments: msg.payments, cents: msg.cents, ton: msg.ton ?? data.ton, note: msg.note || '' };
   if (msg.link) pay(msg.link);

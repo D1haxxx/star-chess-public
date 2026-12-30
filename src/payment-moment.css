@@ -1,0 +1,12 @@
+.payment-moment { position: fixed; inset: 0; z-index: 10000; display: grid; place-content: center; justify-items: center; gap: 18px; overflow: hidden; pointer-events: none; isolation: isolate; }
+.payment-rays { position: absolute; width: 440px; height: 440px; max-width: 100vw; max-height: 100vw; left: 50%; top: 50%; z-index: -1; background: repeating-conic-gradient(#f5d47755 0deg 12deg, transparent 12deg 24deg); mask-image: radial-gradient(circle, #000 8%, transparent 68%); animation: payment-rays 2.2s ease-out both; }
+.payment-note { width: min(280px, 72vw); filter: drop-shadow(0 14px 12px #172a1b77); animation: payment-note 2.25s cubic-bezier(.2,.8,.2,1) both; }
+.payment-note svg { display: block; width: 100%; }
+.payment-label { text-align: center; color: #fff3c2; text-shadow: 0 2px 3px #20150d; animation: payment-label 2.25s ease both; }
+.payment-label b, .payment-label small { display: block; }
+.payment-label b { font-size: 36px; font-weight: 900; }
+.payment-label small { font-size: 16px; }
+@keyframes payment-note { 0% { opacity: 0; transform: perspective(600px) translateY(80px) rotateY(-100deg) scale(.5); } 25% { opacity: 1; transform: perspective(600px) translateY(-12px) rotateY(12deg) rotate(-5deg) scale(1.05); } 40%, 78% { opacity: 1; transform: perspective(600px) rotateY(0) rotate(-3deg) scale(1); } 100% { opacity: 0; transform: translateY(-65px) scale(.7); } }
+@keyframes payment-rays { from { opacity: 0; transform: translate(-50%,-50%) rotate(0) scale(.5); } 25% { opacity: 1; } to { opacity: 0; transform: translate(-50%,-50%) rotate(80deg) scale(1.3); } }
+@keyframes payment-label { 0%, 15% { opacity: 0; transform: translateY(12px); } 30%, 78% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .payment-moment { display: none; } }

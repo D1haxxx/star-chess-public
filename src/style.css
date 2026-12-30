@@ -413,7 +413,7 @@ dialog::backdrop { background: #000000b8; }
 .promo img { width: 64px; height: 64px; object-fit: contain; }
 @font-face {
   font-family: PromoNunito;
-  src: url('../server/receipt/nunito-800.ttf') format('truetype');
+  src: url('../server/receipt/rubik-800.ttf') format('truetype');
   font-weight: 800;
   font-display: swap;
 }

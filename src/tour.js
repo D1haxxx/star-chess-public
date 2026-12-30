@@ -98,7 +98,7 @@ export function tourPage(el) {
       + (t.state === 'upcoming' ? line('Start, your time', `<b>${when(t.starts)}</b>`) : '')
       + (over ? '' : line('Length', `<b>${Math.round((t.ends - t.starts) / 60000)} min</b>`))
       + line('Each game', `<b>${TIME_CONTROLS[t.tc].label}</b>`) + line('Players', `<b>${app.big(d.players)}</b>`);
-  const rules = `<div class="card"><b>Prizes in play dollars</b>${t.prizes.map((p, i) => line(ordinal(i + 1), `<b>${stars(p)}</b>`)).join('')}</div>
+  const rules = `<div class="card"><b>Prizes in play euros</b>${t.prizes.map((p, i) => line(ordinal(i + 1), `<b>${stars(p)}</b>`)).join('')}</div>
     <p class="muted center">Free to join. No money is staked in the games. A win is 2 points, a draw 1. Prizes need ${t.need} players.</p>`;
   // While it runs the picture is small, so the table is on the first screen.
   el.innerHTML = `<h2>${over ? 'Tournament over' : 'Tournament'}</h2>
