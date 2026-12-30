@@ -67,6 +67,6 @@ export class Daily {
       this.set({ amounts });
     }
     const { on, amounts } = this.settings();
-    return `The daily gift is ${on ? 'on' : 'off'}. Days 1 to 7: ${amounts.map(usd).join(', ')} play money.\nChange with /daily and seven numbers, or /daily off, /daily on.`;
+    return `The daily gift is ${on ? 'on' : 'off'}. Days 1 to 7: ${amounts.map(usd).join(', ')} dollars.\nChange with /daily and seven numbers, or /daily off, /daily on.`;
   }
 }

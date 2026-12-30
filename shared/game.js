@@ -118,7 +118,7 @@ export const cutOf = (quarters, percent) => (quarters > 0 && percent > 0 ? Math.
 
 // Who gets what when a game ends. `stakes` are each side's quarter stars in the pot.
 // The winner takes the pot less the cut, a draw returns each stake less its percentage, an aborted game returns everything.
-// The demo cash out keeps a fee, to the nearest cent like the game's cut. Play money only.
+// The demo cash out keeps a fee, to the nearest cent like the game's cut. Demo balance.
 export const cashOf = (amount, percent) => {
   const fee = Math.round((amount * percent) / 10) / 10;
   return { amount, fee, net: cents(amount - fee) };

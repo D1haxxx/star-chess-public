@@ -1,4 +1,4 @@
-// Play dollars. Inside the game and the database an amount is still counted in the units it always
+// Balance. Inside the game and the database an amount is still counted in the units it always
 // was: one unit is 10 play cents. Nothing saved by an earlier version has to be converted.
 export const PER_DOLLAR = 10;
 export const MIN_STAKE = 0.1; // one cent, in units

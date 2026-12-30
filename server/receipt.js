@@ -1,4 +1,4 @@
-// The cash out receipt, drawn as a picture. Play money: nothing is paid to anyone.
+// The cash out receipt, drawn as a picture. Demo balance: nothing is paid to anyone.
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
@@ -36,13 +36,13 @@ const figure = usd;
 const fees = ({ fee, net }) => (fee ? `Fee: ${figure(fee)}\nTo demo wallet: ${figure(net)}\n` : '');
 
 export const caption = ({ ref, amount, fee, net, at }) =>
-  `Chessbuck cash out receipt\n${figure(amount)} play money\n${fees({ fee, net })}Number: ${ref}\nDate: ${when(at)}\n\nPlay money. Nothing is paid out.`;
+  `Chessbuck cash out receipt\n${figure(amount)} dollars\n${fees({ fee, net })}Number: ${ref}\nDate: ${when(at)}\n\nDemo balance. Nothing is paid out.`;
 
 export const checkCaption = ({ amount, number, players }) =>
-  `Chessbuck welcome check ${number} of ${players}\n${usd(amount)} play money for you.`;
+  `Chessbuck welcome check ${number} of ${players}\n${usd(amount)} for you.`;
 
 export const receiptPng = ({ ref, amount, fee, net, at, name }) =>
-  slip({ art: 'slip-cash', amount, rows: [...(fee ? [['Fee', figure(fee)], ['To demo wallet', figure(net)]] : []), ['Number', ref], ['Date', when(at)], ['Player', short(name)]], stamp: 'Play money. Nothing is paid out.' });
+  slip({ art: 'slip-cash', amount, rows: [...(fee ? [['Fee', figure(fee)], ['To demo wallet', figure(net)]] : []), ['Number', ref], ['Date', when(at)], ['Player', short(name)]], stamp: 'Demo balance. Nothing is paid out.' });
 
 export const checkPng = ({ amount, number, players, at, name }) =>
   slip({ art: 'slip-welcome', amount, rows: [['Check', `${number} of ${players}`], ['Date', when(at)], ['Player', short(name)]], stamp: 'Welcome to Chessbuck' });
@@ -57,7 +57,7 @@ function slip({ art, amount, rows, stamp }) {
   const text = (x, y, size, fill, value, anchor = 'middle') => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${esc(value)}</text>`;
   const many = rows.length > 3;
   return draw(1280, 720, `<image href="${picture(art)}" width="1280" height="720"/>
-    ${text(952, 268, 100, '#3a1d0b', usd(amount))}${text(952, 308, 30, '#8a5a34', 'play dollars')}
+    ${text(952, 268, 100, '#3a1d0b', usd(amount))}${text(952, 308, 30, '#8a5a34', 'dollars')}
     <path d="M716 336h472" stroke="#c9a46a" stroke-width="3" stroke-dasharray="12 10"/>
     ${rows.map(([label, value], i) => { const y = many ? 384 + i * 39 : 396 + i * 58; return text(716, y, 29, '#8a5a34', label, 'start') + text(1188, y, 29, '#3a1d0b', value, 'end'); }).join('')}
     ${stamp ? `<rect x="716" y="566" width="472" height="58" rx="14" fill="none" stroke="#a8321e" stroke-width="4" stroke-dasharray="14 8"/>

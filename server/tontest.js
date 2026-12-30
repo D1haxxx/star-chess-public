@@ -127,7 +127,7 @@ export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = g
   // Four decimals are enough to read.
   const short = (value, coin) => Number(ton(value)).toFixed(places(coin)).replace(/\.?0+$/, '');
 
-  // An invoice the owner pays inside @CryptoTestnetBot for a number of dollars, in coins at the price shown.
+  // An invoice the owner pays inside @CryptoTestnetBot for a number in your balance, in coins at the price shown.
   const topUp = (text, name, seen) => alone(async () => {
     const coin = coinOf(name);
     if (!coin) return { note: 'Choose a coin from the list.' };

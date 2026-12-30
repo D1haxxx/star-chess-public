@@ -156,7 +156,7 @@ export function topPage(el) {
     <div class="page-art">${scene('trophy')}</div>
     <div class="card week"><div class="line"><span>This week ends in</span><b data-until="${t.ends}" data-long="1">${long(t.ends - now())}</b></div>
       <div class="line"><span>${mine}</span><b>${t.you.points} ${t.you.points === 1 ? 'win' : 'wins'}</b></div></div>
-    ${t.prizes ? `<div class="card"><b>Prizes in play dollars</b><div class="prizes">
+    ${t.prizes ? `<div class="card"><b>Prizes in dollars</b><div class="prizes">
       ${[0, 1, 2].map((i) => `<div class="p${i + 1}">${i === 0 ? `<img alt="" src="${crownArt}">` : `<img alt="" src="${trophyArt}">`}<span>${['1st', '2nd', '3rd'][i]}</span><b>${stars(t.prizes[i])}</b></div>`).join('')}</div>
       <div class="line"><span>Places 4 to 10</span><b>${Math.min(...t.prizes.slice(3)) === Math.max(...t.prizes.slice(3)) ? `${stars(t.prizes[3])} each` : `${app.money(t.prizes[3])} to ${app.money(t.prizes[9])}`}</b></div>
       <p class="muted">Number 1 also wears the crown for a week.</p></div>` : ''}
@@ -215,7 +215,7 @@ export const refreshDoors = () => {
 export const ownerSocialCards = (data) => `${data?.top ? `<form class="card why" data-topset><label class="check"><span><b>Weekly prizes</b></span><input type="checkbox" name="on" ${data.top.on ? 'checked' : ''}></label>
     <label class="field"><span>Places 1 to 10, $</span><input type="text" name="prizes" inputmode="decimal" value="${data.top.prizes.map((n) => n / 10).join(' ')}"></label><button class="primary">Save</button></form>` : ''}
   ${data?.referral ? `<form class="card why" data-refset><label class="check"><span><b>Invite a friend</b></span><input type="checkbox" name="on" ${data.referral.on ? 'checked' : ''}></label>
-    <label class="field"><span>Play dollars each</span><input type="text" name="stars" inputmode="decimal" maxlength="6" value="${data.referral.stars / 10}"></label>
+    <label class="field"><span>Amount per player</span><input type="text" name="stars" inputmode="decimal" maxlength="6" value="${data.referral.stars / 10}"></label>
     <label class="check"><span><b>${data.referral.percent}% of friends' top ups</b></span><input type="checkbox" name="percentOn" ${data.referral.percentOn ? 'checked' : ''}></label><button class="primary">Save</button></form>` : ''}`;
 
 export function wireOwnerSocial(el) {

@@ -444,7 +444,7 @@ export class Arena {
     this.broadcast(g);
   }
 
-  // Demo cash out: moves play money into the demo wallet, in whole cents. Nothing is paid anywhere.
+  // Demo cash out: moves dollars into the demo wallet, in whole cents. Nothing is paid anywhere.
   cashout(playerId, amount, way) {
     if (this.activeGame(playerId)) return this.error(playerId, 'cashout_in_game');
     const { crystals } = this.store.player(playerId);

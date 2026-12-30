@@ -110,6 +110,6 @@ export class Referrals {
       this.set({ stars });
     }
     const { on, stars, percentOn, percent } = this.settings();
-    return `Play money for a new friend: ${on ? 'on' : 'off'}, ${usd(stars)} each after their first real game.\n${percent}% of a friend's top ups: ${percentOn ? 'on' : 'off'}.\nChange with /referral 1, /referral on or off, /referral percent on or off.`;
+    return `Demo balance for a new friend: ${on ? 'on' : 'off'}, ${usd(stars)} each after their first real game.\n${percent}% of a friend's top ups: ${percentOn ? 'on' : 'off'}.\nChange with /referral 1, /referral on or off, /referral percent on or off.`;
   }
 }

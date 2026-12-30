@@ -107,8 +107,8 @@ export class Auto {
     this.top.payDue(now);
     const view = this.top.view(null, now);
     if (!view.prizes) return null;
-    const last = view.last.slice(0, 3).map((r) => `${r.place}. ${r.name}, ${r.points} wins${r.prize ? `: ${usd(r.prize)} play money` : ''}`).join('\n');
-    return { kind: 'top', button: 'See the table', query: 'go=top', text: `🏆 Most wins\n${last ? `Last week:\n${last}\n\n` : ''}A new week has started. Prizes: ${view.prizes.slice(0, 3).map(usd).join(', ')} play money, and more down to place 10.` };
+    const last = view.last.slice(0, 3).map((r) => `${r.place}. ${r.name}, ${r.points} wins${r.prize ? `: ${usd(r.prize)}` : ''}`).join('\n');
+    return { kind: 'top', button: 'See the table', query: 'go=top', text: `🏆 Most wins\n${last ? `Last week:\n${last}\n\n` : ''}A new week has started. Prizes: ${view.prizes.slice(0, 3).map(usd).join(', ')} dollars, and more down to place 10.` };
   }
 
   // day: the local day this counts against, or null for a reminder, which is not counted.

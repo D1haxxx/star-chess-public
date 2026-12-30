@@ -10,24 +10,24 @@ export function readyPosts({ giftsOn = true, gifts, promos, daily, top, referral
   const list = [];
   const add = (kind, title, button, query, text) => list.push({ kind, title, button, query, text });
   const gift = giftsOn && gifts.list().find((g) => gifts.open(g));
-  if (gift) add('gift', 'Gift check', 'Activate', `gift=${gift.code}`, `🎁 A gift check: ${usd(gift.stars)} play money for the first ${gift.people} players.\nActive until ${when(gift.ends)}.`);
+  if (gift) add('gift', 'Gift check', 'Activate', `gift=${gift.code}`, `🎁 A gift check: ${usd(gift.stars)} for the first ${gift.people} players.\nActive until ${when(gift.ends)}.`);
   const promo = promos.list().find((p) => p.active && p.used < p.uses && (!p.ends || p.ends > now));
   if (promo) add('promo', 'Promo code', 'Use the code', `promo=${promo.code}`, `🏷 Code ${promo.code}: ${describe(promo)}.`);
   const gifted = daily.settings();
-  if (gifted.on) add('daily', 'Daily gift', 'Open', 'go=daily', `🎁 Your daily gift is ready.\nCome every day: up to ${usd(Math.max(...gifted.amounts))} play money.`);
+  if (gifted.on) add('daily', 'Daily gift', 'Open', 'go=daily', `🎁 Your daily gift is ready.\nCome every day: up to ${usd(Math.max(...gifted.amounts))}.`);
   const weekly = top.view(null, now);
   if (weekly.prizes) {
     const names = (rows) => rows.slice(0, 3).map((r, i) => `${i + 1}. ${r.name}`).join('\n');
     const leaders = weekly.rows.filter((r) => r.place);
     const news = leaders.length ? `Leading now:\n${names(leaders)}` : weekly.last.length ? `Most wins last week:\n${names(weekly.last)}` : 'Be the first on the table.';
-    add('top', 'Most wins', 'See the table', 'go=top', `🏆 Most wins this week\nPrizes: ${weekly.prizes.slice(0, 3).map(usd).join(', ')} play money, and more down to place 10.\n\n${news}`);
+    add('top', 'Most wins', 'See the table', 'go=top', `🏆 Most wins this week\nPrizes: ${weekly.prizes.slice(0, 3).map(usd).join(', ')} dollars, and more down to place 10.\n\n${news}`);
   }
   const invite = referrals.settings();
-  if (invite.on) add('invite', 'Invite a friend', 'Invite', 'go=invite', `👋 Invite a friend: you both get ${usd(invite.stars)} play money after their first game.`);
+  if (invite.on) add('invite', 'Invite a friend', 'Invite', 'go=invite', `👋 Invite a friend: you both get ${usd(invite.stars)} after their first game.`);
   const tour = tours?.current();
   if (tour) {
     const start = tour.starts > now ? `Starts ${when(tour.starts)}` : `On now, until ${when(tour.ends)}`;
-    add('tournament', 'Tournament', 'Join', 'go=tour', `♟ Tournament, free to join\n${start}. ${TIME_CONTROLS[tour.tc].label} games.\nPrizes: ${tour.prizes.map(usd).join(', ')} play money.`);
+    add('tournament', 'Tournament', 'Join', 'go=tour', `♟ Tournament, free to join\n${start}. ${TIME_CONTROLS[tour.tc].label} games.\nPrizes: ${tour.prizes.map(usd).join(', ')} dollars.`);
   }
   add('play', 'Go play', 'Play', '', `Go play! ♟\n\nOpen games are waiting.`);
   return list;

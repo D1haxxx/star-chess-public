@@ -292,7 +292,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     const { code, ...view } = referrals.view(playerId);
     const name = bot?.status().username;
     const link = name ? `https://t.me/${name}?start=ref_${code}` : null;
-    const gift = view.on ? ` We each get ${usd(view.stars)} play money after your first game.` : '';
+    const gift = view.on ? ` We each get ${usd(view.stars)} after your first game.` : '';
     const text = `Play chess with me at Chessbuck.${gift}`;
     return { ...view, link, share: link && `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}` };
   };
@@ -304,7 +304,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   const inviteState = (invite) => {
     if (!invite) return null;
     const link = friendLink(invite.code);
-    const text = `Play me at Chessbuck: ${usd(invite.stars)} play money a move.`;
+    const text = `Play me at Chessbuck: ${usd(invite.stars)} a move.`;
     return { code: invite.code, tc: invite.tc, stars: invite.stars, expires: invite.expires, link,
       share: link && `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`, waiting: !!invite.guest };
   };
@@ -346,7 +346,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           if (!invite) return { text: 'That game link is no longer open.' };
           if (store.idByTelegram(tgId) === host) return { text: 'This is your own game link. Send it to a friend.' };
           const p = store.player(host);
-          return { open: true, text: `${p.name} (Elo ${p.rating}) invites you: ${TIME_CONTROLS[invite.tc].label}, ${usd(invite.stars)} play money a move.` };
+          return { open: true, text: `${p.name} (Elo ${p.rating}) invites you: ${TIME_CONTROLS[invite.tc].label}, ${usd(invite.stars)} a move.` };
         },
         onWelcome: welcomeCommand,
         onMessageCommand: (tgId, command, text) => (!isOwner(tgId) ? null : ['/owner', '/help'].includes(command)
@@ -360,7 +360,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
           if (isOwner(tgId)) return { text: 'This is your own check. Forward it to your players.' };
           if (drops.taken(check.id, tgId)) return { text: 'You already have this check.' };
           if (!drops.open(check)) return { text: 'This check is over.' };
-          return { open: true, stars: check.stars, text: `A gift check for ${usd(check.stars)} play money.` };
+          return { open: true, stars: check.stars, text: `A gift check for ${usd(check.stars)}.` };
         },
         onPromo: (tgId, args) => (isOwner(tgId) ? promoCommand(promos, args, promoLink) : null),
         // A promo link: t.me/<bot>?start=promo_CODE. The code is kept for their next top up.

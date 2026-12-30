@@ -176,7 +176,7 @@ export class Tournaments {
   command(text) {
     const args = text.trim().split(/[\s,]+/).filter(Boolean);
     const help = 'To make one: /tournament start-in-minutes length-in-minutes clock [prizes]\nExample: /tournament 60 30 3+2 20 10 5\nTo stop it: /tournament cancel';
-    const line = (t) => `Tournament: starts ${new Date(t.starts).toISOString().slice(0, 16).replace('T', ' ')} UTC, lasts ${(t.ends - t.starts) / MIN} minutes, ${TIME_CONTROLS[t.tc].label}. Prizes: ${t.prizes.map(usd).join(', ')} play money. ${this.players(t.id).length} joined.`;
+    const line = (t) => `Tournament: starts ${new Date(t.starts).toISOString().slice(0, 16).replace('T', ' ')} UTC, lasts ${(t.ends - t.starts) / MIN} minutes, ${TIME_CONTROLS[t.tc].label}. Prizes: ${t.prizes.map(usd).join(', ')} dollars. ${this.players(t.id).length} joined.`;
     if (args[0] === 'cancel') return this.cancel() ? 'Cancelled. No prizes are given.' : 'There is no tournament.';
     if (!args.length) return `${this.current() ? line(this.current()) : 'No tournament planned.'}\n\n${help}`;
     const number = (v) => (/^\d+$/.test(v ?? '') ? Number(v) : NaN);

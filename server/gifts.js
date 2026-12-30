@@ -28,7 +28,7 @@ export function banner(kind) {
 }
 
 const until = (at) => `${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}, ${new Date(at).toISOString().slice(11, 16)} UTC`;
-export const giftText = (g) => `🎁 Check for ${usd(g.stars)} play money for ${g.people} players\n\nTotal ${usd(g.stars * g.people)}\nActive until ${until(g.ends)}`;
+export const giftText = (g) => `🎁 Check for ${usd(g.stars)} for ${g.people} players\n\nTotal ${usd(g.stars * g.people)}\nActive until ${until(g.ends)}`;
 
 export class Gifts {
   constructor(store, now) {

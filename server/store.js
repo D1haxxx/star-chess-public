@@ -32,7 +32,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS newcomers (player_id TEXT PRIMARY KEY);
     `);
     if (!this.db.prepare('PRAGMA table_info(players)').all().some((c) => c.name === 'start_rating')) this.db.exec('ALTER TABLE players ADD COLUMN start_rating INTEGER NOT NULL DEFAULT 1200');
-    // Play dollars count in whole cents. Older balances could hold a fraction of one; it is rounded up, once.
+    // Balance count in whole cents. Older balances could hold a fraction of one; it is rounded up, once.
     if (!this.db.prepare("SELECT 1 FROM settings WHERE key='usd'").get()) {
       this.tx(() => {
         this.db.exec('UPDATE players SET crystals=ROUND(crystals+0.049,1) WHERE ABS(crystals-ROUND(crystals,1))>0.001');

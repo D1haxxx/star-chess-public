@@ -127,6 +127,6 @@ export class Top {
       this.set({ prizes });
     }
     const { on, prizes } = this.settings();
-    return `Weekly prizes are ${on ? 'on' : 'off'}. Places 1 to 10: ${prizes.map(usd).join(', ')} play money. A place needs ${NEEDED} wins against ${NEEDED} different players; one win a day counts against the same player.\nChange with /prizes and ten amounts, or /prizes off, /prizes on.`;
+    return `Weekly prizes are ${on ? 'on' : 'off'}. Places 1 to 10: ${prizes.map(usd).join(', ')} dollars. A place needs ${NEEDED} wins against ${NEEDED} different players; one win a day counts against the same player.\nChange with /prizes and ten amounts, or /prizes off, /prizes on.`;
   }
 }

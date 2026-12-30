@@ -6,7 +6,7 @@ import { describe } from './promos.js';
 import { usd } from '../shared/money.js';
 import { caption, receiptPng, checkCaption, checkPng, giftPng } from './receipt.js';
 
-const DESCRIPTION = 'Play chess with play dollars. They are not real money.';
+const DESCRIPTION = 'Play chess with dollars. They are not real money.';
 const introImage = readFileSync(new URL('./banners/intro.png', import.meta.url));
 
 export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 0.5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, onMute = () => {}, payTest = null, /* paytest */ cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
@@ -108,7 +108,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       if (answer) {
         const open = new URL(hasGame ? publicUrl : 'https://invalid');
         open.searchParams.set('gift', gift);
-        await reply(m.chat.id, answer.text, answer.open && hasGame ? { reply_markup: { inline_keyboard: [[{ text: `Get ${usd(answer.stars)} play money`, style: 'success', web_app: { url: open.href } }]] } } : {});
+        await reply(m.chat.id, answer.text, answer.open && hasGame ? { reply_markup: { inline_keyboard: [[{ text: `Get ${usd(answer.stars)}`, style: 'success', web_app: { url: open.href } }]] } } : {});
         return;
       }
       const friend = m.text.match(/^\/start(?:@\w+)? game_([a-f0-9]{16})$/)?.[1];
@@ -131,7 +131,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
         await reply(m.chat.id, text, hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play', style: 'success', web_app: { url: open.href } }]] } } : {});
         return onStart(m.from);
       }
-      const caption = 'Welcome to Chessbuck! Play chess with play dollars. Send /terms for the rules.';
+      const caption = 'Welcome to Chessbuck! Play chess with dollars. Send /terms for the rules.';
       try {
         const form = new FormData();
         form.set('chat_id', String(m.chat.id));
@@ -227,7 +227,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       if (hasGame) {
         const url = new URL(publicUrl);
         url.searchParams.set('check', '1');
-        form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: `Get ${usd(check.amount)} play money`, style: 'success', web_app: { url: url.href } }]] }));
+        form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: `Get ${usd(check.amount)}`, style: 'success', web_app: { url: url.href } }]] }));
       }
       await call('sendPhoto', form, 20_000);
       return true;
@@ -246,7 +246,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       form.set('chat_id', String(chatId));
       form.set('caption', `${text}\n\n${link}`);
       form.set('photo', new Blob([giftPng(check)], { type: 'image/png' }), 'gift-check.png');
-      form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: `Get ${usd(check.stars)} play money`, style: 'success', url: link }]] }));
+      form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: `Get ${usd(check.stars)}`, style: 'success', url: link }]] }));
       const message = await call('sendPhoto', form, 20_000);
       return message?.photo?.at(-1)?.file_id ?? null;
     } catch (e) {
@@ -261,7 +261,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     try {
       const { id } = await call('savePreparedInlineMessage', {
         user_id: Number(userId),
-        result: { type: 'photo', id: `gift${check.id}`, photo_file_id: file, caption, reply_markup: { inline_keyboard: [[{ text: `Get ${usd(check.stars)} play money`, style: 'success', url: link }]] } },
+        result: { type: 'photo', id: `gift${check.id}`, photo_file_id: file, caption, reply_markup: { inline_keyboard: [[{ text: `Get ${usd(check.stars)}`, style: 'success', url: link }]] } },
         allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true,
       });
       return id ?? null;
