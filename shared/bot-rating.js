@@ -1,2 +1,2 @@
-// Match to the closest available computer rating. Halfway values go up.
-export const botRating = (rating) => Math.max(100, Math.min(3000, Math.round((Number.isFinite(rating) ? rating : 1200) / 100) * 100));
+// Allow 10 Elo above each hundred before matching to the next bot.
+export const botRating = (rating) => Math.max(100, Math.min(3000, Math.ceil(((Number.isFinite(rating) ? rating : 1200) - 10) / 100) * 100));

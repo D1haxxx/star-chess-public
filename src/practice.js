@@ -57,7 +57,7 @@ export function practicePage(el, playerRating) {
   page = el;
   el.innerHTML = `<h2>Play the computer</h2>
     <p class="muted">Practice for free. No pot, rating changes or rewards.</p>
-    <div class="card practice-level"><b>Computer · ${rating} Elo</b><span class="muted">Matched to your nearest 100 Elo. Bot ratings are approximate.</span></div>
+    <div class="card practice-level"><b>Computer · ${rating} Elo</b><span class="muted">Matched in 100 Elo steps. More than 10 Elo above a step moves you up. Bot ratings are approximate.</span></div>
     <div class="board-wrap practice-board"><div class="board" aria-label="Practice chess board"></div></div>
     <p class="practice-status" role="status" data-practice-status></p>
     <button class="primary" data-practice-reset>New practice game</button>`;
