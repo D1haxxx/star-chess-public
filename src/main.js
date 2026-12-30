@@ -23,8 +23,6 @@ import trophyArt from './art/trophy.webp';
 import dayArt from './art/sday.webp';
 import streakArt from './art/swin.webp';
 import playArt from './art/tplay.webp';
-import gamesArt from './art/tgames.webp';
-import starsArt from './art/tstars.webp';
 import meArt from './art/tme.webp';
 import offerArt from './art/idraw.webp';
 import clockArt from './art/clock.webp';
@@ -40,7 +38,7 @@ import { terms, PLAY_MONEY } from '../shared/terms.js';
 import { PLACEMENT_GAMES, RANKS, standing, isPlacing, gamesPlayed, rankName } from '../shared/rank.js';
 import { initSocial, onSocial, myInvite, createFriend, friendPage, topPage, invitePage, socialCards, homeDoors, openPage, refreshDoors, askRematch, crownMark, ownerSocialCards, wireOwnerSocial, ownerAutoCard, wireOwnerAuto, lookAtLink } from './social.js';
 import { initTour, onTour, tourCard, tourPage, tourKey, askTour, ownerTourCard, wireOwnerTour, toursOn } from './tour.js';
-import { initOwnerTest, onOwnerTest, askOwnerTest, ownerPage, ownerTab, wireOwnerTest } from './ownertest.js'; // ownertest
+import { initOwnerTest, onOwnerTest, askOwnerTest, ownerPage, wireOwnerTest } from './ownertest.js'; // ownertest
 import { initElo, onElo, eloPage, offerElo } from './elotest.js';
 import { practicePage, preparePractice } from './practice.js';
 import { playIconFor } from './play-icons.js';
@@ -1547,7 +1545,7 @@ function renderMoves(el) {
 /* ---------- tabs and pages ---------- */
 
 let tab = 'play';
-const TABS = { play: ['Play', playArt], history: ['Games', gamesArt], stars: ['Dollars', starsArt] };
+const TABS = { play: ['Play', playArt], profile: ['Profile', meArt] };
 
 function renderTabs() {
   const el = $('#tabs');
@@ -1558,22 +1556,16 @@ function renderTabs() {
       const b = document.createElement('button');
       b.dataset.tab = key;
       b.innerHTML = `<img alt="" src="${art}"><span>${label}</span>`;
-      b.onclick = () => { dollarsTab = key === 'stars'; showTab(key); }; // ownertest
+      b.onclick = () => showTab(key);
       el.append(b);
     }
-    $('#me-btn').innerHTML = `<img alt="" src="${meArt}">`;
-    $('#me-btn').onclick = () => showTab('profile');
   }
   for (const b of el.querySelectorAll('button')) {
-    const away = isOwner && !dollarsTab && b.dataset.tab === 'stars'; // ownertest: the usual Stars page is not the dollars one
-    b.setAttribute('aria-current', b.dataset.tab === tab && !away ? 'page' : 'false');
-    if (isOwner && b.dataset.tab === 'stars') ownerTab(b); // ownertest
+    b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
   }
   const index = Object.keys(TABS).indexOf(tab);
-  const lit = index >= 0 && !(isOwner && !dollarsTab && tab === 'stars'); // ownertest
-  el.dataset.at = lit ? index : '';
-  if (lit) el.style.setProperty('--at', index);
-  $('#me-btn').setAttribute('aria-current', tab === 'profile' ? 'page' : 'false');
+  el.dataset.at = index < 0 ? '' : index;
+  if (index >= 0) el.style.setProperty('--at', index);
 }
 
 // 'play' is the home screen, or the board when a game is on it.
@@ -1840,7 +1832,7 @@ function profilePage(el) {
     ${me ? ladderCard() + badgeCard() : ''}
     ${me?.streak ? `<div class="streaks"><div><img class="flame" alt="" src="${dayArt}"><span><b>${me.streak.days}</b><small>Day streak</small></span></div><div><img class="bolt" alt="" src="${streakArt}"><span><b>${me.streak.wins}</b><small>Win streak</small></span></div></div>` : ''}
     ${form.length ? `<div class="card"><span>Last games</span><div class="form">${form.map(([k, letter, word]) => `<i class="${k}" title="${word}">${letter}</i>`).join('')}</div></div>` : ''}
-    ${ownerCard()}${isOwner ? ownerSocialCards(ownerSocial) + ownerTourCard(ownerSocial) + ownerAutoCard(ownerSocial?.auto, toursOn()) : ''}
+    ${isOwner ? '<button class="card" data-owner-test>Payment tests</button>' : ''}${ownerCard()}${isOwner ? ownerSocialCards(ownerSocial) + ownerTourCard(ownerSocial) + ownerAutoCard(ownerSocial?.auto, toursOn()) : ''}
     <div class="card"><label class="field"><span>Display name</span><input type="text" maxlength="20" data-name value="${esc(me?.name ?? prefs.name)}"></label></div>`;
   wireGiftCards(el);
   wireOwnerSocial(el);
@@ -1885,6 +1877,8 @@ function profilePage(el) {
     save('prefs', prefs);
     if (prefs.name) net.send({ type: 'name', name: prefs.name });
   };
+  el.querySelector('[data-owner-test]')?.addEventListener('click', () => { dollarsTab = true; showTab('stars'); });
+
 }
 
 /* ---------- dialogs ---------- */

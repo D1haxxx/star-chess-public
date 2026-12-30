@@ -29,3 +29,7 @@ html .simple-hero { height: auto; min-height: 165px; padding: 16px 16px 82px; ba
 .simple-play-option b { font-size: 20px; }
 .simple-play-option small, .simple-play-option i { color: var(--muted); }
 .simple-play-option i { font-size: 24px; font-style: normal; }
+
+html .tabs { grid-template-columns: repeat(2, 1fr); grid-auto-rows: auto; width: auto; }
+html .tabs .glide { top: 5px; bottom: 5px; left: 5px; right: auto; width: calc((100% - 10px) / 2); height: auto; transform: translateX(calc(var(--at, 0) * 100%)); }
+html .dock { max-width: 360px; }
