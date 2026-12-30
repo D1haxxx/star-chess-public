@@ -5,7 +5,7 @@
 // The address below is fixed: there is no setting for the main network, and a real Crypto Bot token is refused there.
 // The token comes only from CRYPTO_PAY_TOKEN on the server, and is never sent anywhere else or written to the log.
 // To remove: see the list in server/ownertest.js.
-import { dollars, usd } from './dollars.js';
+import { dollars, eur } from './dollars.js';
 
 const API = 'https://testnet-pay.crypt.bot/api/';
 const NANO = 1_000_000_000n;
@@ -37,15 +37,15 @@ const cents = (text) => {
 export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = globalThis.fetch, log = console }) {
   token = String(token ?? '').trim().replace(/^["']|["']$/g, '');
   let busy = false;
-  let rate = { at: 0, usd: null };
+  let rate = { at: 0, eur: null };
   let code = null;
 
   const nano = (key) => BigInt(store.setting(key) || '0');
   const wallet = dollars(store);
   const fees = (coin) => nano(`tontest_fee_${coin}`); // the owner's commission
   const addFee = (coin, value) => store.setSetting(`tontest_fee_${coin}`, String(fees(coin) + value));
-  const pending = () => JSON.parse(store.setting('tontest_invoices') || '[]');
-  const setPending = (list) => store.setSetting('tontest_invoices', JSON.stringify(list.slice(-20))); // { id, cents }
+  const pending = () => JSON.parse(store.setting('tontest_euro_invoices') || '[]');
+  const setPending = (list) => store.setSetting('tontest_euro_invoices', JSON.stringify(list.slice(-20))); // { id, cents }
 
   // Throws with "refused" set when Crypto Pay itself said no, so nothing was done.
   async function api(method, params = {}) {
@@ -68,16 +68,16 @@ export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = g
     return code;
   }
 
-  // What one coin is worth in dollars now, or null. Never an old or a made-up figure.
+  // What one coin is worth in euros now, or null. Never an old or a made-up figure.
   async function prices() {
-    if (Date.now() - rate.at < 60_000) return rate.usd;
+    if (Date.now() - rate.at < 60_000) return rate.eur;
     try {
       const rates = await api('getExchangeRates');
       const name = await asset('TON');
-      const of = (source) => Number(rates.find((r) => r.source === source && r.target === 'USD' && r.is_valid)?.rate);
+      const of = (source) => Number(rates.find((r) => r.source === source && r.target === 'EUR' && r.is_valid)?.rate);
       const found = Object.fromEntries(COINS.map((coin) => [coin, of(coin === 'TON' ? name : coin)]).filter(([, n]) => n > 0 && Number.isFinite(n)));
       if (!found.TON || !found.USDT) return null;
-      rate = { at: Date.now(), usd: found };
+      rate = { at: Date.now(), eur: found };
       return found;
     } catch {
       return null;
@@ -97,7 +97,7 @@ export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = g
     if (!token) return { ...limits(), problem: 'The Crypto Bot test token is missing. Add CRYPTO_PAY_TOKEN in Coolify and redeploy.' };
     try {
       code = codeIn(await api('getBalance'));
-      return { ...limits(), usd: await prices() };
+      return { ...limits(), eur: await prices() };
     } catch (e) {
       log.error(`tontest: ${e.message}`);
       return { ...limits(), problem: /UNAUTHORIZED|401/.test(e.message) ? 'Crypto Bot refused the token. It has to be a test token from @CryptoTestnetBot.' : 'Crypto Bot’s test service did not answer. Try again in a moment.' };
@@ -127,17 +127,17 @@ export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = g
   // Four decimals are enough to read.
   const short = (value, coin) => Number(ton(value)).toFixed(places(coin)).replace(/\.?0+$/, '');
 
-  // An invoice the owner pays inside @CryptoTestnetBot for a number of dollars, in coins at the price shown.
+  // An invoice the owner pays inside @CryptoTestnetBot for a number of euros, in coins at the price shown.
   const topUp = (text, name, seen) => alone(async () => {
     const coin = coinOf(name);
     if (!coin) return { note: 'Choose a coin from the list.' };
     const count = cents(text);
-    if (count < TOP_UP.min || count > TOP_UP.max) return { note: `Choose ${usd(TOP_UP.min)} to ${usd(TOP_UP.max)}.` };
+    if (count < TOP_UP.min || count > TOP_UP.max) return { note: `Choose ${eur(TOP_UP.min)} to ${eur(TOP_UP.max)}.` };
     const price = await prices();
     if (!price?.[coin]) return noPrice;
     if (!near(price[coin], seen)) return { note: 'The price changed. Check the new amount and press Pay again.' };
     const value = BigInt(Math.ceil((count / 100 / price[coin]) * 10 ** places(coin) - 1e-6)) * 10n ** BigInt(9 - places(coin));
-    const invoice = await api('createInvoice', { asset: await asset(coin), amount: ton(value), description: `Test top up of ${usd(count)}. Test network coins, worth nothing.`, payload: 'ownertest', expires_in: 3600 });
+    const invoice = await api('createInvoice', { asset: await asset(coin), amount: ton(value), description: `Test top up of ${eur(count)}. Test network coins, worth nothing.`, payload: 'ownertest', expires_in: 3600 });
     setPending([...pending(), { id: invoice.invoice_id, cents: count }]);
     const link = invoice.mini_app_invoice_url ?? invoice.bot_invoice_url;
     return /^https:\/\/t\.me\//.test(link) ? { link, note: 'Pay in Crypto Bot, then press Check payment.' } : { note: 'Crypto Bot gave no payment link.' };
@@ -166,17 +166,17 @@ export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = g
     // Nothing is waited for from here on, so a payment is counted once.
     setPending(pending().filter((p) => !done.has(typeof p === 'object' ? p.id : p)));
     if (added) wallet.add(added);
-    return { note: added ? `Arrived: ${usd(added)}.` : 'Not paid yet.' };
+    return { note: added ? `Arrived: ${eur(added)}.` : 'Not paid yet.' };
   });
 
-  // Turns dollars into test coins and pays the owner's own Crypto Bot test account what is left after the
+  // Turns euros into test coins and pays the owner's own Crypto Bot test account what is left after the
   // commission. "seen" is the price the app showed: if it has moved by more than 1%, nothing is sent.
   const withdraw = (text, name, userId, seen) => alone(async () => {
     const coin = coinOf(name);
     if (!coin) return { note: 'Choose a coin from the list.' };
     const count = cents(text);
-    if (count < CASH_OUT.min || count > CASH_OUT.max) return { note: `Choose ${usd(CASH_OUT.min)} to ${usd(CASH_OUT.max)}.` };
-    if (count > wallet.balance()) return { note: `Your balance is ${usd(wallet.balance())}.` };
+    if (count < CASH_OUT.min || count > CASH_OUT.max) return { note: `Choose ${eur(CASH_OUT.min)} to ${eur(CASH_OUT.max)}.` };
+    if (count > wallet.balance()) return { note: `Your balance is ${eur(wallet.balance())}.` };
     const price = await prices();
     if (!price?.[coin]) return noPrice;
     if (!near(price[coin], seen)) return moved;
@@ -196,7 +196,7 @@ export function tonTest({ store, token = process.env.CRYPTO_PAY_TOKEN, fetch = g
       throw e;
     }
     addFee(coin, fee);
-    return { note: `Cashed out ${usd(count)}. ${short(net, coin)} test ${coin} sent to your Crypto Bot test wallet. Commission ${short(fee, coin)} test ${coin}.` };
+    return { note: `Cashed out ${eur(count)}. ${short(net, coin)} test ${coin} sent to your Crypto Bot test wallet. Commission ${short(fee, coin)} test ${coin}.` };
   });
 
   return { state, check, topUp, withdraw };

@@ -14,10 +14,13 @@ export class Promos {
       CREATE TABLE IF NOT EXISTS promo_used (code TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (code, who));
       CREATE TABLE IF NOT EXISTS topped (who TEXT PRIMARY KEY); -- has topped up before
     `);
+    const columns = this.db.prepare('PRAGMA table_info(promos)').all();
+    if (!columns.some((c) => c.name === 'require_topup')) this.db.exec('ALTER TABLE promos ADD COLUMN require_topup INTEGER NOT NULL DEFAULT 1');
   }
 
   // Returns an error message, or null once the code exists.
-  create({ code, bonus, min = 0, uses, ends = '', firstOnly = false }) {
+  create({ code, bonus, min = 0, uses, ends = '', firstOnly = false, requireTopup = true }) {
+    if (!requireTopup) { min = 0; firstOnly = false; }
     code = cleanCode(code);
     const whole = (v, from, to) => Number.isInteger(v) && v >= from && v <= to;
     if (!CODE.test(code)) return 'A code is 3 to 24 letters, numbers, - or _.';
@@ -30,12 +33,12 @@ export class Promos {
       if (!(until > this.now())) return 'The end date is a day from today on, written like 2027-01-31.';
     }
     if (this.get(code)) return 'That code already exists. Choose another.';
-    this.db.prepare('INSERT INTO promos (code,bonus,min,uses,ends,first_only,created) VALUES (?,?,?,?,?,?,?)').run(code, bonus, min, uses, until, firstOnly ? 1 : 0, this.now());
+    this.db.prepare('INSERT INTO promos (code,bonus,min,uses,ends,first_only,created,require_topup) VALUES (?,?,?,?,?,?,?,?)').run(code, bonus, min, uses, until, firstOnly ? 1 : 0, this.now(), requireTopup ? 1 : 0);
     return null;
   }
 
   get(code) {
-    return this.db.prepare(`SELECT code,bonus,min,uses,ends,first_only AS firstOnly,active,
+    return this.db.prepare(`SELECT code,bonus,min,uses,ends,first_only AS firstOnly,require_topup AS requireTopup,active,
       (SELECT COUNT(*) FROM promo_used WHERE promo_used.code=promos.code) AS used FROM promos WHERE code=?`).get(cleanCode(code)) ?? null;
   }
 
@@ -74,11 +77,12 @@ export class Promos {
 
   // Called for every top up that added stars. Returns the bonus to add, at most `room`.
   // Run inside a transaction with the stars themselves.
-  redeem(who, added, room) {
+  redeem(who, added, room, topup = true) {
     const promo = this.waiting(who);
+    if (!topup && (!promo || promo.requireTopup)) return null;
     // A first-top-up code waits through top ups too small for it, so they do not use up the "first".
-    if (!(promo?.firstOnly && added < promo.min)) this.db.prepare('INSERT OR IGNORE INTO topped (who) VALUES (?)').run(who);
-    if (!promo || added < promo.min || room <= 0) return null;
+    if (topup && !(promo?.firstOnly && added < promo.min)) this.db.prepare('INSERT OR IGNORE INTO topped (who) VALUES (?)').run(who);
+    if (!promo || (promo.requireTopup && added < promo.min) || room <= 0) return null;
     this.db.prepare('INSERT INTO promo_used (code,who,at) VALUES (?,?,?)').run(promo.code, who, this.now());
     this.db.prepare('DELETE FROM promo_applied WHERE who=?').run(who);
     return { code: promo.code, bonus: Math.min(promo.bonus, room) };
@@ -86,7 +90,7 @@ export class Promos {
 }
 
 export const describe = (p) =>
-  `+${usd(p.bonus)}${p.min ? ` on a top up of ${usd(p.min)} or more` : ' on a top up'}${p.firstOnly ? ', first top up only' : ''}`;
+  `+${usd(p.bonus)}${!p.requireTopup ? ' when claimed' : p.min ? ` on a top up of ${usd(p.min)} or more` : ' on a top up'}${p.firstOnly ? ', first top up only' : ''}`;
 
 // The owner's /promo command. `link` turns a code into its Telegram link.
 export function promoCommand(promos, args, link) {

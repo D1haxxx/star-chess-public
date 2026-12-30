@@ -3,11 +3,11 @@
 // prizes. It is converted into test dollars (dollars.js), and can be refunded, in the app or with
 // /refund in the bot, which takes the dollars back.
 // To remove (refund everything first): see the list in server/ownertest.js.
-import { dollars, starCents, usd } from './dollars.js';
+import { dollars, starCents, eur } from './dollars.js';
 
-const PAYLOAD = 'paytest';
-const ours = (payload) => /^paytest(:\d+)?$/.test(payload ?? '');
-// The dollars a payment gives: what was asked for, never more than its Stars are worth.
+const PAYLOAD = 'paytesteur';
+const ours = (payload) => /^(paytesteur|paytest)(:\d+)?$/.test(payload ?? '');
+// The euros a payment gives: what was asked for, never more than its Stars are worth.
 const centsFor = (payload, stars) => Math.min(Number(payload.split(':')[1]) || starCents(stars), starCents(stars));
 export const MAX_STARS = 1000;
 
@@ -19,16 +19,16 @@ export function payTest({ store, isOwner, call, reply, log = console }) {
   const many = (n) => `${n} Telegram Star${n === 1 ? '' : 's'}`;
 
   // What the app shows. Telegram's charge ids stay here; the app names a payment by its number.
-  const payments = () => list().map((p, id) => ({ id, stars: amountOf(p), cents: p.cents ?? starCents(p.diamonds ?? 0), at: p.at, refunded: p.refunded }));
+  const payments = () => list().map((p, id) => ({ id, stars: amountOf(p), currency: p.currency ?? 'USD', cents: p.cents ?? Math.floor((p.diamonds ?? 0) * 1.3 + 1e-9), at: p.at, refunded: p.refunded }));
 
   // A link that opens Telegram's payment window inside the app.
-  // "asked" is the dollar amount chosen, in cents. Whole Stars can be worth a cent more; the payment gives what was asked.
+  // "asked" is the euro amount chosen, in cents. Whole Stars can be worth a cent more; the payment gives what was asked.
   async function invoice(stars, asked) {
     if (!Number.isInteger(stars) || stars < 1 || stars > MAX_STARS) return { note: `Choose 1 to ${MAX_STARS} Telegram Stars.` };
     const cents = Number.isInteger(asked) && asked > 0 && asked <= starCents(stars) ? asked : starCents(stars);
     try {
       const link = await call('createInvoiceLink', {
-        title: 'Test top up', description: `${many(stars)} converted to ${usd(cents)} of test balance, to try payments. Refundable.`,
+        title: 'Test top up', description: `${many(stars)} converted to ${eur(cents)} of test balance, to try payments. Refundable.`,
         payload: `${PAYLOAD}:${cents}`, provider_token: '', currency: 'XTR', prices: [{ label: 'Test', amount: stars }],
       });
       return { link };
@@ -56,13 +56,14 @@ export function payTest({ store, isOwner, call, reply, log = console }) {
       running.delete(p.charge);
     }
     save(list().map((q) => (q.charge === p.charge ? { ...q, refunded: true } : q)));
-    // Only what this payment gave (the version before this one counted diamonds, one a Star). Dollars already
+    // Only what this payment gave (the version before this one counted diamonds, one a Star). Balance already
     // cashed out leave the balance below zero; the refund goes through.
-    const cents = p.cents ?? starCents(p.diamonds ?? 0);
+    const cents = p.cents ?? Math.floor((p.diamonds ?? 0) * 1.3 + 1e-9);
     if (!cents) return `Refunded ${many(amountOf(p))}.`;
-    wallet.add(-cents);
+    if (p.currency === 'EUR') wallet.add(-cents);
+    else store.setSetting('test_dollars', String(Number(store.setting('test_dollars') || 0) - cents));
     const left = wallet.balance();
-    return `Refunded ${many(amountOf(p))} and took back ${usd(cents)}.${left < 0 ? ` You had already cashed some out, so the balance is ${usd(left)}. The next top up covers it first.` : ''}`;
+    return `Refunded ${many(amountOf(p))} and took back ${eur(cents)}.${left < 0 ? ` You had already cashed some out, so the balance is ${eur(left)}. The next top up covers it first.` : ''}`;
   }
 
   async function refundAll() {
@@ -95,10 +96,13 @@ export function payTest({ store, isOwner, call, reply, log = console }) {
       // Always recorded, so that it can always be refunded.
       const all = list();
       if (ours(paid.invoice_payload) && !all.some((p) => p.charge === paid.telegram_payment_charge_id)) {
-        save([...all, { user: m.from.id, charge: paid.telegram_payment_charge_id, stars: paid.total_amount, cents: centsFor(paid.invoice_payload, paid.total_amount), at: Date.now(), refunded: false }]);
-        const cents = centsFor(paid.invoice_payload, paid.total_amount);
-        wallet.add(cents);
-        await reply(m.chat.id, { text: `The payment worked: ${many(paid.total_amount)} received, ${usd(cents)} added to your test balance. It is not play stars.`, buttons: [['Refund', 'paytest:refund']] });
+        const legacy = paid.invoice_payload.startsWith('paytest:') || paid.invoice_payload === 'paytest';
+        const cents = legacy ? Math.min(Number(paid.invoice_payload.split(':')[1]) || Infinity, Math.floor(paid.total_amount * 1.3 + 1e-9)) : centsFor(paid.invoice_payload, paid.total_amount);
+        save([...all, { user: m.from.id, charge: paid.telegram_payment_charge_id, stars: paid.total_amount, currency: legacy ? 'USD' : 'EUR', cents, at: Date.now(), refunded: false }]);
+        if (legacy) store.setSetting('test_dollars', String(Number(store.setting('test_dollars') || 0) + cents));
+        else wallet.add(cents);
+        const credited = legacy ? `$${(cents / 100).toFixed(2)}` : eur(cents);
+        await reply(m.chat.id, { text: `The payment worked: ${many(paid.total_amount)} received, ${credited} added to your test balance.`, buttons: [['Refund', 'paytest:refund']] });
       }
       return true;
     }

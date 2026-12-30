@@ -3,9 +3,29 @@ import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
 import { usd } from '../shared/money.js';
+import { promoInk } from '../shared/promo-ink.js';
 
 const font = fileURLToPath(new URL('./receipt/nunito-800.ttf', import.meta.url));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const draw = (width, height, body) => new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Nunito" font-weight="800">${body}</svg>`,
+  { font: { fontFiles: [font], loadSystemFonts: false, defaultFontFamily: 'Nunito' } }).render().asPng();
+const banner = (name) => fileURLToPath(new URL(`./banners/${name}.png`, import.meta.url));
+const picture = (name) => `data:image/png;base64,${readFileSync(banner(name)).toString('base64')}`;
+
+export function giftPng({ stars }) {
+  if (existsSync(banner(`check-${Number(stars)}`))) return readFileSync(banner(`check-${Number(stars)}`));
+  return giftArt(stars);
+}
+
+export function giftArt(stars) {
+  const number = usd(Number(stars));
+  const width = Math.round(176 + [...number].reduce((w, c) => w + (c === ',' || c === '.' ? 22 : 50), 0));
+  return draw(1280, 720, `<image href="${picture('check-blank')}" width="1280" height="720"/>
+    <rect x="56" y="546" width="${width}" height="112" rx="56" fill="#1c0a04"/>
+    <rect x="56" y="538" width="${width}" height="112" rx="56" fill="#ffc938" stroke="#1c0a04" stroke-width="6"/>
+    <image href="${picture('check-star')}" x="80" y="550" width="88" height="88"/>
+    <text x="184" y="623" font-size="82" fill="#2a1604">${number}</text>`);
+}
 // Only letters the receipt font can draw.
 const plain = (s) => [...String(s)].filter((c) => /[ -~\u00a0-\u024f\u0400-\u052f]/.test(c)).join('').trim();
 export const when = (at) => `${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}, ${new Date(at).toISOString().slice(11, 16)} UTC`;
@@ -26,28 +46,9 @@ export const receiptPng = ({ ref, amount, fee, net, at, name }) =>
 export const checkPng = ({ amount, number, players, at, name }) =>
   slip({ art: 'slip-welcome', amount, rows: [['Check', `${number} of ${players}`], ['Date', when(at)], ['Player', short(name)]], stamp: 'Welcome to Chessbuck' });
 
-// Words drawn on the pictures below go through this.
-const draw = (width, height, body) => new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Nunito" font-weight="800">${body}</svg>`,
-  { font: { fontFiles: [font], loadSystemFonts: false, defaultFontFamily: 'Nunito' } }).render().asPng();
-const banner = (name) => fileURLToPath(new URL(`./banners/${name}.png`, import.meta.url));
-const picture = (name) => `data:image/png;base64,${readFileSync(banner(name)).toString('base64')}`;
-
-// The gift check says only what it is and, at the bottom, how much. The rest is in the message text.
-// server/banners/check-<amount>.png is used as it is. Other amounts are written on check-blank.png.
-export function giftPng({ stars }) {
-  if (existsSync(banner(`check-${Number(stars)}`))) return readFileSync(banner(`check-${Number(stars)}`));
-  return giftArt(stars);
-}
-
-// The yellow label with the star and the number. The ready-made pictures are drawn by this too.
-export function giftArt(stars) {
-  const number = usd(Number(stars));
-  const width = Math.round(176 + [...number].reduce((w, c) => w + (c === ',' || c === '.' ? 22 : 50), 0));
-  return draw(1280, 720, `<image href="${picture('check-blank')}" width="1280" height="720"/>
-    <rect x="56" y="546" width="${width}" height="112" rx="56" fill="#1c0a04"/>
-    <rect x="56" y="538" width="${width}" height="112" rx="56" fill="#ffc938" stroke="#1c0a04" stroke-width="6"/>
-    <image href="${picture('check-star')}" x="80" y="550" width="88" height="88"/>
-    <text x="184" y="623" font-size="82" fill="#2a1604">${number}</text>`);
+// A promo is printed on the same paper as the game's other checks.
+export function promoPng(p) {
+  return draw(1280, 720, `<image href="${picture('promo-paper')}" width="1280" height="720"/>${promoInk(p)}`);
 }
 
 // The welcome check and the receipt: the words on the left are in the picture, the details go on its paper.

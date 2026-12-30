@@ -8,7 +8,7 @@ import { brotliCompress, constants, gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
-import { Arena } from './arena.js';
+import { Arena, MAX_CRYSTALS } from './arena.js';
 import { Store } from './store.js';
 import { verifyInitData } from './telegram.js';
 import { createEvaluator } from './engine.js';
@@ -24,8 +24,8 @@ import { EloTest } from './elotest.js';
 import { payTest } from './paytest.js'; // paytest
 import { ownerTest } from './ownertest.js'; // ownertest
 import { Gifts, ownerMessages, banner, giftText, validCheck, sendReport, NOBODY } from './gifts.js';
-import { giftPng } from './receipt.js';
-import { Promos, promoCommand, cleanCode } from './promos.js';
+import { giftPng, promoPng } from './receipt.js';
+import { Promos, promoCommand, cleanCode, describe } from './promos.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -193,6 +193,14 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     if (result.error) misses.set(key, [...recent, Date.now()]);
     return result;
   };
+  const claimInstantPromo = (id) => store.tx(() => {
+    const key = who(id);
+    if (promos.waiting(key)?.requireTopup !== 0) return null;
+    const room = Math.max(0, MAX_CRYSTALS - store.player(id).crystals);
+    const reward = promos.redeem(key, 0, room, false);
+    if (reward) store.addCrystals(id, reward.bonus);
+    return reward;
+  });
   const promoLink = (code) => {
     const name = bot?.status().username;
     return name ? `https://t.me/${name}?start=promo_${code}` : `${publicUrl}?promo=${code}`;
@@ -213,7 +221,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
   const sendOut = ({ kind, gift: check, ...message }) => {
     if (!bot) return;
     const chats = reach();
-    const picture = check ? { bytes: giftPng(check), type: 'image/png', name: 'gift-check.png' } : banner(kind);
+    const picture = check ? { bytes: giftPng(check), type: 'image/png', name: 'gift-check.png' } : pictureFor(kind, message.query);
     // The owner gets a copy of news and invites too, but is not counted. A gift check they already have.
     const own = () => (check || !ownerNow() ? null : bot.broadcast([ownerNow()], { ...message, picture }));
     (async () => {
@@ -223,14 +231,20 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
       return bot.say(ownerNow(), sendReport(result, !!check, everyone().length - chats.length));
     })().catch((e) => console.error(e.message));
   };
-  // "Only give me the link": the same message to the owner alone, with the bot's link to forward.
+  const pictureFor = (kind, query) => {
+    const promo = kind === 'promo' && query?.startsWith('promo=') && promos.get(query.slice(6));
+    return promo ? { bytes: promoPng(promo), type: 'image/png', name: 'promo-check.png' } : banner(kind);
+  };
+  // Send the owner a copy to forward.
   const copyToOwner = ({ kind, text, query }) => {
+    if (!bot?.status().username || !ownerNow()) return;
     const start = query?.startsWith('promo=') ? `?start=promo_${query.slice(6)}` : '';
-    return bot?.broadcast([ownerNow()], { picture: banner(kind), text: `${text}\n\nhttps://t.me/${bot.status().username}${start}`, button: 'Play', query: null });
+    const link = `https://t.me/${bot.status().username}${start}`;
+    return bot.broadcast([ownerNow()], { picture: pictureFor(kind, query), text: `${text}\n\n${link}`, button: start ? 'Use promo code' : 'Play', query: null, link });
   };
   // TOURNAMENTS=off switches them off: nothing about them shows or runs.
   const posts = () => readyPosts({ giftsOn, gifts: drops, promos, daily, top, referrals, tours: tournaments ? tours : null, store, now: clock() });
-  const preview = (post, note, buttons) => bot?.preview(ownerNow(), post.kind === 'gift' ? { bytes: giftPng(drops.byCode(post.query.slice(5))), type: 'image/png', name: 'gift-check.png' } : banner(post.kind), `${post.text}\n\n—\n${note}`, buttons);
+  const preview = (post, note, buttons) => bot?.preview(ownerNow(), post.kind === 'gift' ? { bytes: giftPng(drops.byCode(post.query.slice(5))), type: 'image/png', name: 'gift-check.png' } : pictureFor(post.kind, post.query), `${post.text}\n\n—\n${note}`, buttons);
   const messages = ownerMessages({ gifts: drops, share: shareCheck, send: sendOut, copy: copyToOwner, count: () => reach().length, posts, preview,
     auto: { press: (...a) => auto.press(...a) } });
   const daily = new Daily(store, { closed: !giftsOn });
@@ -266,7 +280,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
       return !!id && daily.state(id, clock())?.ready === false;
     },
     daily, top, tours: tournaments ? tours : null, posts: () => posts(),
-    deliver: (ids, post) => bot.broadcast(ids, { picture: banner(post.kind), text: `${post.text}\n\nSend /stop to stop these messages.`, button: post.button, query: post.query }),
+    deliver: (ids, post) => bot.broadcast(ids, { picture: pictureFor(post.kind, post.query), text: `${post.text}\n\nSend /stop to stop these messages.`, button: post.button, query: post.query }),
     report: (text) => (ownerNow() ? bot.say(ownerNow(), text) : null),
   });
   let sending = false; // one automatic round at a time
@@ -428,8 +442,8 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
             send_(ws, { type: 'error', code: 'private' }); // nobody can be told apart without a bot
             return ws.close(1008, 'private');
           }
-          if (botToken) {
-            // With a bot connected, online play is for Telegram players only.
+          if (botToken && (m.initData || isPrivate)) {
+            // Telegram sessions and private games require a signed Telegram identity.
             const user = typeof m.initData === 'string' && m.initData ? verifyInitData(m.initData, botToken) : null;
             if (!user) {
               // A good signature that is merely old, or one made with another bot's token.
@@ -455,6 +469,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
               send_(ws, { type: 'error', code: 'too_many_accounts' });
               return ws.close(1008, 'too many accounts');
             }
+            // Public browser players receive their own guest identity. They cannot claim Telegram privileges.
             auth = store.byToken(m.token, cleanName(m.name) || `Guest${Math.floor(1000 + Math.random() * 9000)}`);
           }
           playerId = auth.player.id;
@@ -507,8 +522,10 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
             return send(playerId, ownerData());
           case 'promo_new': {
             if (!isOwner(tgId)) return;
-            const error = promos.create({ code: m.code, bonus: m.bonus, min: m.min, uses: m.uses, ends: typeof m.ends === 'string' ? m.ends : '', firstOnly: m.firstOnly === true });
+            const error = promos.create({ code: m.code, bonus: m.bonus, min: m.min, uses: m.uses, ends: typeof m.ends === 'string' ? m.ends : '', firstOnly: m.firstOnly === true, requireTopup: m.requireTopup !== false });
             if (error) return send(playerId, { type: 'promo_error', error });
+            const promo = promos.get(cleanCode(m.code));
+            copyToOwner({ kind: 'promo', text: `🏷 Code ${promo.code}: ${describe(promo)}.`, query: `promo=${promo.code}` })?.catch((e) => console.error(e.message));
             return send(playerId, { ...ownerData(), made: cleanCode(m.code) });
           }
           case 'promo_switch':
@@ -617,7 +634,13 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
             if (!result.error) arena.pushProfile(playerId);
             return send(playerId, { type: 'gift', ...result });
           }
-          case 'promo': return send(playerId, { type: 'promo', ...tryCode(who(playerId), m.code) });
+          case 'promo': {
+            const result = tryCode(who(playerId), m.code);
+            const reward = result.error ? null : claimInstantPromo(playerId);
+            send(playerId, { type: 'promo', ...result });
+            if (reward) { send(playerId, { type: 'bonus', ...reward }); arena.pushProfile(playerId); }
+            return;
+          }
           // Only ever the signed-in account's own check: nothing in the message says which.
           case 'claim':
             if (!giftsOn) return;

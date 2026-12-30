@@ -1,11 +1,13 @@
 // The Telegram bot. It sets itself up from the token alone: Play button, commands, description.
 // It takes no payments, apart from the owner's temporary test in paytest.js.
 import { terms } from '../shared/terms.js';
+import { readFileSync } from 'node:fs';
 import { describe } from './promos.js';
 import { usd } from '../shared/money.js';
 import { caption, receiptPng, checkCaption, checkPng, giftPng } from './receipt.js';
 
 const DESCRIPTION = 'Play chess with play dollars. They are not real money.';
+const introImage = readFileSync(new URL('./banners/intro.png', import.meta.url));
 
 export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 0.5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, onMute = () => {}, payTest = null, /* paytest */ cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
   const base = `https://api.telegram.org/bot${botToken}/`;
@@ -68,6 +70,10 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     onSeen(m.from);
     const command = m.text?.split(/[\s@]/)[0];
     if (command === '/id') return reply(m.chat.id, `Your Telegram ID is ${m.from?.id}.`);
+    if (command === '/browser') {
+      if (!mayPlay(m.from?.id)) return reply(m.chat.id, `This game is private. Your Telegram ID is ${m.from?.id}.`);
+      return reply(m.chat.id, hasGame ? `Open Chessbuck in your browser:\n${publicUrl}` : 'The browser address is not configured.');
+    }
     if (command === '/welcome') {
       const answer = onWelcome(m.from?.id, m.text.trim().split(/\s+/)[1]?.toLowerCase());
       return answer ? reply(m.chat.id, answer) : undefined;
@@ -117,12 +123,22 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
       if (used) {
         const open = new URL(hasGame ? publicUrl : 'https://invalid');
         open.searchParams.set('promo', used.code);
-        const text = used.error ?? `Code ${used.code} applied: ${describe(used.promo)}. Top up on the Dollars page.`;
+        const text = used.error ?? `Code ${used.code} applied: ${describe(used.promo)}. ${used.promo.requireTopup ? 'Top up in Chessbuck to get the bonus.' : 'Open Chessbuck to claim.'}`;
         await reply(m.chat.id, text, hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play', style: 'success', web_app: { url: open.href } }]] } } : {});
         return onStart(m.from);
       }
-      const button = hasGame && { reply_markup: { inline_keyboard: [[{ text: 'Play', style: 'success', web_app: { url: publicUrl } }]] } };
-      await reply(m.chat.id, 'Chessbuck. Play chess with play dollars. Send /terms for the rules.', button || {});
+      const caption = 'Welcome to Chessbuck! Play chess with play dollars. Send /terms for the rules.';
+      try {
+        const form = new FormData();
+        form.set('chat_id', String(m.chat.id));
+        form.set('caption', caption);
+        form.set('photo', new Blob([introImage], { type: 'image/png' }), 'chessbuck-intro.png');
+        if (hasGame) form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: 'Play', web_app: { url: publicUrl } }], [{ text: 'Open in browser', url: publicUrl }]] }));
+        await call('sendPhoto', form, 20_000);
+      } catch (e) {
+        log.error(safe(e.message));
+        await reply(m.chat.id, caption, hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play', web_app: { url: publicUrl } }]] } } : {});
+      }
       return onStart(m.from);
     }
   }
@@ -134,7 +150,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
     await call('deleteWebhook', {});
     const extras = [
       hasGame && ['setChatMenuButton', { menu_button: { type: 'web_app', text: 'Play', web_app: { url: publicUrl } } }],
-      ['setMyCommands', { commands: [{ command: 'start', description: 'Play Chessbuck' }, { command: 'terms', description: 'Read the rules' }, { command: 'stop', description: 'Stop news messages' }] }],
+      ['setMyCommands', { commands: [{ command: 'start', description: 'Play Chessbuck' }, { command: 'browser', description: 'Open Chessbuck in a browser' }, { command: 'terms', description: 'Read the rules' }, { command: 'stop', description: 'Stop news messages' }] }],
       ['setMyShortDescription', { short_description: DESCRIPTION }],
       ['setMyDescription', { description: `Chessbuck. ${DESCRIPTION}` }], // the text on an empty chat
     ];
@@ -267,7 +283,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
   }
 
   // One message with a banner and one button, to everyone who can be reached. Resolves to how many got it, and why the others did not.
-  async function broadcast(chats, { picture, text, button, query }) {
+  async function broadcast(chats, { picture, text, button, query, link }) {
     let file = null; // Telegram's id for the picture, once it has been uploaded
     const result = { sent: 0, total: chats.length, never: 0, blocked: 0, other: 0, error: null };
     for (const chatId of chats) {
@@ -276,7 +292,9 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
         form.set('chat_id', String(chatId));
         form.set('caption', text);
         form.set('photo', file ?? new Blob([picture.bytes], { type: picture.type }), ...(file ? [] : [picture.name]));
-        if (hasGame && query !== null) {
+        if (link) {
+          form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: button, url: link }]] }));
+        } else if (hasGame && query !== null) {
           const url = new URL(publicUrl);
           url.search = query;
           form.set('reply_markup', JSON.stringify({ inline_keyboard: [[{ text: button, style: 'success', web_app: { url: url.href } }]] }));

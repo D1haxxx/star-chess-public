@@ -32,6 +32,8 @@ import { openGift } from './xmas.js';
 import { Engine } from './engine.js';
 import { countTo, floatDelta, burst } from './fx.js';
 import { usd, unitsOf, parseUsd, MIN_STAKE, MAX_STAKE } from '../shared/money.js';
+import { promoInk } from '../shared/promo-ink.js';
+import promoPaper from '../server/banners/promo-paper.png';
 import { fromScore, fromResult, fromMaterial } from '../shared/odds.js';
 import { terms, PLAY_MONEY } from '../shared/terms.js';
 import { PLACEMENT_GAMES, RANKS, standing, isPlacing, gamesPlayed, rankName } from '../shared/rank.js';
@@ -456,7 +458,7 @@ const giftCard = () =>
     : '';
 
 const describe = (p) =>
-  `+${usd(p.bonus)}${p.min ? ` on a top up of ${usd(p.min)} or more` : ' on a top up'}${p.firstOnly ? ', first top up only' : ''}`;
+  `+${usd(p.bonus)}${p.requireTopup === 0 ? ' when claimed' : p.min ? ` on a top up of ${usd(p.min)} or more` : ' on a top up'}${p.firstOnly ? ', first top up only' : ''}`;
 
 // Codes arrive only by link. The Dollars page just shows the one that is waiting.
 const promoCard = () =>
@@ -537,10 +539,14 @@ const promoOwnerCards = () => `
     <form class="card why" data-newpromo><b>New promo code</b>
       <label class="field"><span>Code</span><input type="text" name="code" maxlength="24" autocomplete="off"></label>
       <label class="field"><span>Bonus, $</span><input type="text" name="bonus" inputmode="decimal" value="20"></label>
+      <label class="check"><span>Require a top up to claim</span><input type="checkbox" name="requireTopup" checked></label>
       <label class="field"><span>Smallest top up, $</span><input type="text" name="min" inputmode="decimal" value="100"></label>
       <label class="field"><span>How many people</span><input type="text" name="uses" inputmode="numeric" value="100"></label>
       <label class="field"><span>Last day (optional)</span><input type="date" name="ends"></label>
       <label class="check"><span>First top up only</span><input type="checkbox" name="firstOnly" checked></label>
+      <div class="promo-check-preview" data-promo-preview aria-label="Live promo check preview">
+        <img src="${promoPaper}" alt=""><svg viewBox="0 0 1280 720" aria-hidden="true"></svg>
+      </div>
       <button class="primary">Create code</button></form>
     ${ownerPromos.map((p) => `<div class="card why"><label class="check"><span><b>${esc(p.code)}</b></span><input type="checkbox" data-code="${esc(p.code)}" ${p.active ? 'checked' : ''}></label>
       <span>${esc(describe(p))}. Used by ${p.used} of ${p.uses}.${p.ends ? ` Ends ${new Date(p.ends).toISOString().slice(0, 10)}.` : ''}</span>
@@ -623,7 +629,7 @@ function onMessage(msg) {
     }
     promo = msg.promo ?? null;
     const linked = new URLSearchParams(location.search).get('promo');
-    if (linked && promo?.code !== linked.toUpperCase()) queueMicrotask(() => net.send({ type: 'promo', code: linked }));
+    if (linked && (promo?.code !== linked.toUpperCase() || promo?.requireTopup === 0)) queueMicrotask(() => net.send({ type: 'promo', code: linked }));
     // Opened from the button under the check: add the stars straight away.
     if (check && !check.claimedAt) {
       if (new URLSearchParams(location.search).has('check')) queueMicrotask(claimCheck);
@@ -1867,11 +1873,30 @@ function profilePage(el) {
   wireOwnerAuto(el);
   el.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => openPage(b.dataset.go)));
   el.querySelector('[data-claim]')?.addEventListener('click', claimCheck);
-  el.querySelector('[data-newpromo]')?.addEventListener('submit', (e) => {
+  const promoForm = el.querySelector('[data-newpromo]');
+  if (promoForm) {
+    const updatePreview = () => {
+      const required = promoForm.elements.requireTopup.checked;
+      promoForm.elements.min.disabled = !required;
+      promoForm.elements.firstOnly.disabled = !required;
+      const f = new FormData(promoForm);
+      const amount = (key) => { const n = parseUsd(f.get(key)); return Number.isFinite(n) && n > 0 ? n : 0; };
+      const date = f.get('ends');
+      const ends = date ? Date.parse(`${date}T23:59:59.999Z`) : null;
+      promoForm.querySelector('[data-promo-preview] svg').innerHTML = promoInk({
+        code: String(f.get('code') ?? '').trim().toUpperCase(), bonus: amount('bonus'), min: amount('min'),
+        uses: Math.max(0, Number(f.get('uses')) || 0), firstOnly: f.has('firstOnly'), requireTopup: required, ends: Number.isFinite(ends) ? ends : null,
+      });
+    };
+    promoForm.addEventListener('input', updatePreview);
+    promoForm.addEventListener('change', updatePreview);
+    updatePreview();
+  }
+  promoForm?.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
     const number = (k) => (/^\d+$/.test(f.get(k).trim()) ? Number(f.get(k)) : -1);
-    net.send({ type: 'promo_new', code: f.get('code'), bonus: parseUsd(f.get('bonus')), min: parseUsd(f.get('min')), uses: number('uses'), ends: f.get('ends'), firstOnly: f.has('firstOnly') });
+    net.send({ type: 'promo_new', code: f.get('code'), bonus: parseUsd(f.get('bonus')), min: f.has('min') ? parseUsd(f.get('min')) : 0, uses: number('uses'), ends: f.get('ends'), firstOnly: f.has('firstOnly'), requireTopup: f.has('requireTopup') });
   });
   el.querySelectorAll('[data-code]').forEach((box) => (box.onchange = () => net.send({ type: 'promo_switch', code: box.dataset.code, on: box.checked })));
   el.querySelectorAll('[data-link]').forEach((input) => (input.onfocus = () => input.select()));
