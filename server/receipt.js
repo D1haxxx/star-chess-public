@@ -57,7 +57,7 @@ function slip({ art, amount, rows, stamp }) {
   const text = (x, y, size, fill, value, anchor = 'middle') => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${esc(value)}</text>`;
   const many = rows.length > 3;
   return draw(1280, 720, `<image href="${picture(art)}" width="1280" height="720"/>
-    ${text(952, 268, 100, '#3a1d0b', usd(amount))}${text(952, 308, 30, '#8a5a34', 'play euros')}
+    ${text(952, 268, 100, '#3a1d0b', usd(amount))}${text(952, 308, 30, '#8a5a34', 'play dollars')}
     <path d="M716 336h472" stroke="#c9a46a" stroke-width="3" stroke-dasharray="12 10"/>
     ${rows.map(([label, value], i) => { const y = many ? 384 + i * 39 : 396 + i * 58; return text(716, y, 29, '#8a5a34', label, 'start') + text(1188, y, 29, '#3a1d0b', value, 'end'); }).join('')}
     ${stamp ? `<rect x="716" y="566" width="472" height="58" rx="14" fill="none" stroke="#a8321e" stroke-width="4" stroke-dasharray="14 8"/>

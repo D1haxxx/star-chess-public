@@ -17,7 +17,7 @@ function cryptoPay() {
     const ok = (result) => ({ status: 200, json: async () => ({ ok: true, result }) });
     if (t.refuse?.[0] === method) return { status: 400, json: async () => ({ ok: false, error: { code: 400, name: t.refuse[1] } }) };
     if (method === 'getBalance') return ok([{ currency_code: 'TON', available: '5' }, { currency_code: 'USDT', available: '0' }]);
-    if (method === 'getExchangeRates') return ok(t.rates ? [{ source: 'TON', target: 'EUR', rate: '3', is_valid: true }, { source: 'USDT', target: 'EUR', rate: '1', is_valid: true }] : []);
+    if (method === 'getExchangeRates') return ok(t.rates ? [{ source: 'TON', target: 'USD', rate: '3', is_valid: true }, { source: 'USDT', target: 'USD', rate: '1', is_valid: true }] : []);
     if (method === 'createInvoice') {
       const invoice = { invoice_id: t.invoices.size + 1, status: 'active', asset: params.asset, amount: params.amount, mini_app_invoice_url: 'https://t.me/CryptoTestnetBot/app?startapp=x' };
       t.invoices.set(invoice.invoice_id, invoice);
@@ -29,10 +29,10 @@ function cryptoPay() {
   return t;
 }
 
-test('test coins become euros and are cashed out to the owner, once, apart from the game', async () => {
+test('test coins become dollars and are cashed out to the owner, once, apart from the game', async () => {
   const store = new Store();
   const player = store.byTelegram(7, 'O').player;
-  const pay = cryptoPay(); // 1 TON = €3, 1 USDT = €1
+  const pay = cryptoPay(); // 1 TON = $3, 1 USDT = $1
   const logged = [];
   const app = ownerTest({ store, bot: null, ton: tonTest({ store, token: '"123:SECRET"', fetch: pay.fetch, log: { error: (x) => logged.push(x) } }) });
   const seen = [];
@@ -42,13 +42,13 @@ test('test coins become euros and are cashed out to the owner, once, apart from 
   const out = (amount, coin, price = coin === 'TON' ? 3 : 1) => ask('test_ton_withdraw', { amount, coin, price });
 
   const first = await ask('test_state');
-  assert.deepEqual(first.ton.eur, { TON: 3, USDT: 1 });
+  assert.deepEqual(first.ton.testUsd, { TON: 3, USDT: 1 });
   assert.equal(first.cents, 0);
   assert.equal((await ask('test_state')).cents, 0, 'separate from old balances');
-  store.setSetting('test_euros', '0');
+  store.setSetting('test_usd_current', '0');
 
   const top = (amount, coin, price = coin === 'TON' ? 3 : 1) => ask('test_ton_topup', { amount, coin, price });
-  for (const amount of ['0.5', '101', 'x', '-1']) assert.match((await top(amount, 'TON')).note, /Choose €1\.00 to €100\.00/);
+  for (const amount of ['0.5', '101', 'x', '-1']) assert.match((await top(amount, 'TON')).note, /Choose \$1\.00 to \$100\.00/);
   assert.match((await top('1', 'DOGE')).note, /from the list/);
   assert.match((await top('5', 'TON', 2)).note, /price changed/);
   assert.equal(pay.invoices.size, 0);
@@ -57,18 +57,18 @@ test('test coins become euros and are cashed out to the owner, once, apart from 
   assert.equal(pay.invoices.get(1).amount, '2.0');
   assert.match((await ask('test_ton_check')).note, /Not paid/);
   pay.invoices.get(1).status = 'paid';
-  assert.match((await ask('test_ton_check')).note, /Arrived: €6\.00/);
+  assert.match((await ask('test_ton_check')).note, /Arrived: \$6\.00/);
   assert.equal((await ask('test_ton_check')).cents, 600, 'counted once');
 
-  assert.match((await out('1', 'TON')).note, /Choose €2\.00 to €100\.00/);
-  assert.match((await out('7', 'TON')).note, /balance is €6\.00/);
+  assert.match((await out('1', 'TON')).note, /Choose \$2\.00 to \$100\.00/);
+  assert.match((await out('7', 'TON')).note, /balance is \$6\.00/);
   assert.match((await out('3', 'TON', 2.5)).note, /price changed/);
   assert.match((await ask('test_ton_withdraw', { amount: '3', coin: 'TON' })).note, /price changed/, 'no price, nothing sent');
   assert.equal(transfers().length, 0);
-  store.setSetting('test_euros', '600');
+  store.setSetting('test_usd_current', '600');
   pay.refuse = ['transfer', 'NOT_ENOUGH_COINS'];
   assert.match((await out('3', 'TON')).note, /NOT_ENOUGH_COINS/);
-  assert.equal(store.setting('test_euros'), '600', 'a refusal gives it back');
+  assert.equal(store.setting('test_usd_current'), '600', 'a refusal gives it back');
   assert.equal(store.setting('tontest_fee_TON'), null, 'and takes no commission');
   pay.refuse = null;
 
@@ -79,16 +79,16 @@ test('test coins become euros and are cashed out to the owner, once, apart from 
   assert.match((await out('3', 'TON')).note, /Still busy/);
   release();
   pay.hold = null;
-  assert.match((await going).note, /Cashed out €3\.00\. 0\.95 test TON sent to your Crypto Bot test wallet\. Commission 0\.05 test TON\./);
+  assert.match((await going).note, /Cashed out \$3\.00\. 0\.95 test TON sent to your Crypto Bot test wallet\. Commission 0\.05 test TON\./);
   assert.equal(transfers().at(-1).params.amount, '0.95');
   assert.equal(transfers().at(-1).params.user_id, 7);
-  assert.equal(store.setting('test_euros'), '300');
+  assert.equal(store.setting('test_usd_current'), '300');
   assert.equal(of(await ask('test_state'), 'TON').commission, '0.05');
 
   // The same balance goes out as USDT.
   await top('10', 'USDT');
   pay.invoices.get(2).status = 'paid';
-  assert.match((await ask('test_ton_check')).note, /Arrived: €10\.00/);
+  assert.match((await ask('test_ton_check')).note, /Arrived: \$10\.00/);
   assert.match((await out('10.00', 'USDT')).note, /9\.5 test USDT sent/);
   assert.equal(transfers().at(-1).params.asset, 'USDT');
   const end = await ask('test_state');
@@ -108,7 +108,7 @@ test('it says when the token is missing or refused, and shows no rate it could n
   const pay = cryptoPay();
   pay.rates = false;
   const t = tonTest({ store, token: 't', fetch: pay.fetch, log: { error() {} } });
-  assert.equal((await t.state()).eur, null);
+  assert.equal((await t.state()).testUsd, null);
   pay.refuse = ['getBalance', 'UNAUTHORIZED'];
   assert.match((await t.state()).problem, /test token/);
 });

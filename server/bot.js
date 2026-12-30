@@ -6,7 +6,7 @@ import { describe } from './promos.js';
 import { usd } from '../shared/money.js';
 import { caption, receiptPng, checkCaption, checkPng, giftPng } from './receipt.js';
 
-const DESCRIPTION = 'Play chess with play euros. They are not real money.';
+const DESCRIPTION = 'Play chess with play dollars. They are not real money.';
 const introImage = readFileSync(new URL('./banners/intro.png', import.meta.url));
 
 export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minCut = 0.5, cashFee = 5, onStart = async () => {}, onWelcome = () => null, onPromo = () => null, onCode = () => null, onMessageCommand = async () => null, onChat = () => {}, onGift = () => null, onFriend = () => null, onReferral = () => false, onSeen = () => {}, onSecret = () => {}, onButton = async () => null, onMute = () => {}, payTest = null, /* paytest */ cut, step, fetch = globalThis.fetch, log = console, retryMs = 5000 }) {
@@ -131,7 +131,7 @@ export function createBot({ botToken, publicUrl = '', mayPlay = () => true, minC
         await reply(m.chat.id, text, hasGame ? { reply_markup: { inline_keyboard: [[{ text: 'Play', style: 'success', web_app: { url: open.href } }]] } } : {});
         return onStart(m.from);
       }
-      const caption = 'Welcome to Chessbuck! Play chess with play euros. Send /terms for the rules.';
+      const caption = 'Welcome to Chessbuck! Play chess with play dollars. Send /terms for the rules.';
       try {
         const form = new FormData();
         form.set('chat_id', String(m.chat.id));

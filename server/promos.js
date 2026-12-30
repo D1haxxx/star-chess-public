@@ -24,8 +24,8 @@ export class Promos {
     code = cleanCode(code);
     const whole = (v, from, to) => Number.isInteger(v) && v >= from && v <= to;
     if (!CODE.test(code)) return 'A code is 3 to 24 letters, numbers, - or _.';
-    if (!whole(bonus, 1, 100_000)) return 'The bonus is from €0.10 to €10,000, in steps of 10 cents.';
-    if (!whole(min, 0, 100_000)) return 'The smallest top up is from €0 to €10,000, in steps of 10 cents.';
+    if (!whole(bonus, 1, 100_000)) return 'The bonus is from $0.10 to $10,000, in steps of 10 cents.';
+    if (!whole(min, 0, 100_000)) return 'The smallest top up is from $0 to $10,000, in steps of 10 cents.';
     if (!whole(uses, 1, 1_000_000)) return 'The number of people is a whole number, 1 or more.';
     let until = null;
     if (ends) {
@@ -95,7 +95,7 @@ export const describe = (p) =>
 // The owner's /promo command. `link` turns a code into its Telegram link.
 export function promoCommand(promos, args, link) {
   const line = (p) => `${p.code}: ${describe(p)}. Used by ${p.used} of ${p.uses}.${p.ends ? ` Ends ${new Date(p.ends).toISOString().slice(0, 10)}.` : ''}${p.active ? '' : ' OFF.'}\n${link(p.code)}`;
-  const help = 'To make a code:\n/promo CODE bonus smallest-top-up people [end date] [first]\nExample (a €20 bonus on a top up of €100 or more): /promo WELCOME 20 100 50 2027-01-31 first\nTo stop or restart one: /promo off CODE or /promo on CODE';
+  const help = 'To make a code:\n/promo CODE bonus smallest-top-up people [end date] [first]\nExample (a $20 bonus on a top up of $100 or more): /promo WELCOME 20 100 50 2027-01-31 first\nTo stop or restart one: /promo off CODE or /promo on CODE';
   if (!args.length) return [...promos.list().slice(0, 15).map(line), help].join('\n\n');
   const [first, ...rest] = args;
   if (['on', 'off'].includes(first.toLowerCase()) && rest.length === 1) {

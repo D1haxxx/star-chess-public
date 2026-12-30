@@ -27,20 +27,20 @@ export const askOwnerTest = () => {
   app.net.send({ type: 'test_state' });
 };
 
-const eur = (cents) => `${cents < 0 ? '−' : ''}€${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const whole = (cents) => eur(cents).replace(/\.00$/, '');
-const price = (name) => data.ton?.eur?.[name]; // euros for one coin now, or nothing
+const testUsd = (cents) => `${cents < 0 ? '−' : ''}$${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const whole = (cents) => testUsd(cents).replace(/\.00$/, '');
+const price = (name) => data.ton?.testUsd?.[name]; // dollars for one coin now, or nothing
 const amountOf = (n, name) => n.toFixed(places(name)).replace(/\.?0+$/, '') || '0';
 
 // The bottom bar's button for this page.
 export function ownerTab(button) {
   button.querySelector('img').src = coinArt;
-  button.querySelector('span').textContent = 'Euros';
+  button.querySelector('span').textContent = 'Dollars';
 }
 
 // "1,000" means a thousand; otherwise a comma is a decimal point. In cents, or nothing.
 const cents = (name) => {
-  const text = typed[name].trim().replace(/^[€$]/, '');
+  const text = typed[name].trim().replace(/^\$/, '');
   const n = /^\d{1,3}(,\d{3})+$/.test(text) ? text.replaceAll(',', '') : text.replace(',', '.');
   return /^\d*(\.\d{0,2})?$/.test(n) && Number(n) > 0 ? Math.round(Number(n) * 100) : 0;
 };
@@ -71,13 +71,13 @@ function topPart() {
   const p = payment();
   const open = way === 'stars' ? data.payments.filter((x) => !x.refunded) : [];
   return `${choice('data-xtop', ['Stars', ...COINS.slice(0, 5)], way)}
-    <p class="muted">100 Stars credit €1.00. Crypto coins are test coins.</p>
-    <div class="xt-picks">${PICKS.map((n) => `<button data-xpick="${n}" aria-pressed="${cents('top') === n * 100}">€${n}</button>`).join('')}
-      <input type="text" inputmode="decimal" maxlength="7" autocomplete="off" data-xfield="top" aria-label="Your amount in euros" placeholder="Other €" value="${app.esc(typed.top)}"></div>
+    <p class="muted">100 Stars credit $1.00. Crypto coins are test coins.</p>
+    <div class="xt-picks">${PICKS.map((n) => `<button data-xpick="${n}" aria-pressed="${cents('top') === n * 100}">$${n}</button>`).join('')}
+      <input type="text" inputmode="decimal" maxlength="7" autocomplete="off" data-xfield="top" aria-label="Your amount in dollars" placeholder="Other $" value="${app.esc(typed.top)}"></div>
     <button class="primary" data-xsend="pay" ${waiting || !p.ok ? 'disabled' : ''}>${p.label}</button>
     ${way !== 'stars' && data.ton?.waiting ? `<button data-xsend="check" ${off()}>Check payment</button>` : ''}
     ${note('top')}
-    ${open.map((x) => `<div class="line"><span>${x.stars.toLocaleString('en-US')} Star${x.stars === 1 ? '' : 's'} · ${x.currency === 'USD' ? `$${(x.cents / 100).toFixed(2)}` : eur(x.cents)} · ${new Date(x.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span><button class="xt-small" data-xrefund="${x.id}" ${off()}>Refund</button></div>`).join('')}`;
+    ${open.map((x) => `<div class="line"><span>${x.stars.toLocaleString('en-US')} Star${x.stars === 1 ? '' : 's'} · ${x.currency === 'EUR' ? `€${(x.cents / 100).toFixed(2)}` : testUsd(x.cents)} · ${new Date(x.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span><button class="xt-small" data-xrefund="${x.id}" ${off()}>Refund</button></div>`).join('')}`;
 }
 
 // The cash out button: ready, or why not.
@@ -104,20 +104,20 @@ function outPart() {
   if (!data.ton) return `${tabs}<p class="muted">Asking Crypto Bot…</p>`;
   if (data.ton.problem || !price(coin)) return `${tabs}<p class="xt-note">${app.esc(data.ton.problem || 'No current price from Crypto Bot. Try again in a moment.')}</p>`;
   if (confirming) {
-    return `<div class="line"><span>Cash out</span><b>${eur(cents('out'))}</b></div>${quote()}
+    return `<div class="line"><span>Cash out</span><b>${testUsd(cents('out'))}</b></div>${quote()}
       <div class="line"><span>To</span><b>Your Crypto Bot test wallet</b></div>
       <button class="primary" data-xsend="withdraw" ${off()}>Confirm cash out</button>
       <button data-xback ${off()}>Back</button>`;
   }
   const c = cashOut();
-  return `${tabs}${field('out', `Amount, € (you have ${eur(data.cents)})`)}<div data-xquote>${quote()}</div>
+  return `${tabs}${field('out', `Amount, $ (you have ${testUsd(data.cents)})`)}<div data-xquote>${quote()}</div>
     <button class="primary" data-xreview ${waiting || !c.ok ? 'disabled' : ''}>${c.label}</button>`;
 }
 
 // The owner's whole page, in place of the players' one.
 export function ownerPage() {
-  return `<h2>Test euros</h2>
-    <div class="card xt-money"><img alt="" src="${coinArt}"><b>${eur(data.cents)}</b></div>
+  return `<h2>Test dollars</h2>
+    <div class="card xt-money"><img alt="" src="${coinArt}"><b>${testUsd(data.cents)}</b></div>
     <div class="xt-box"><h3>Top up</h3><div class="card xt" data-xsection="top">${topPart()}</div></div>
     <div class="xt-box"><h3>Cash out</h3><div class="card xt" data-xsection="out">${outPart()}${note('out')}</div></div>`;
 }

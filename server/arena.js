@@ -177,7 +177,7 @@ export class Arena {
 
   createInvite(playerId, tc, stars) {
     if (!Object.hasOwn(TIME_CONTROLS, tc)) return this.error(playerId, 'bad_time_control');
-    stars = 0.5; // €0.05 per turn in every new game
+    stars = 0.5; // $0.05 per turn in every new game
     const step = stepOf(stars);
     if (step == null) return this.error(playerId, 'bad_stake');
     if (this.activeGame(playerId)) return this.broadcast(this.activeGame(playerId));
@@ -242,7 +242,7 @@ export class Arena {
     // Longest-waiting opponent within the rating window.
     const i = this.queue.findIndex((q) => q.tc === tc && Math.abs(q.rating - me.rating) <= MAX_RATING_GAP);
     if (i < 0) {
-      this.queue.push({ id: playerId, tc, rating: me.rating });
+      this.queue.push({ id: playerId, tc, rating: me.rating, since: this.now() });
       return this.send(playerId, { type: 'queued', tc, rating: me.rating });
     }
     const [other] = this.queue.splice(i, 1);
@@ -512,6 +512,11 @@ export class Arena {
 
   tick() {
     const now = this.now();
+    for (const q of [...this.queue]) {
+      if (now - q.since < 10_000 || !this.isOnline(q.id)) continue;
+      this.leaveQueue(q.id);
+      this.send(q.id, { type: 'computer_fallback', tc: q.tc });
+    }
     for (const [id, r] of this.rematches) {
       if (now < r.expires) continue;
       this.send(r.to, { type: 'rematch_expired', gameId: id });

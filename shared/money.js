@@ -10,7 +10,7 @@ export const unitsOf = (dollars) => Math.round(dollars * 100) / PER_DOLLAR;
 export function usd(units) {
   const cents = units < 0 ? -centsOf(-units) : centsOf(units);
   const digits = cents % 100 ? 2 : 0;
-  return `${cents < 0 ? '-' : ''}€${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  return `${cents < 0 ? '-' : ''}$${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 // What someone typed, such as "$2.50" or "1,000", as units. NaN unless it is a plain amount in whole cents.
 export function parseUsd(text) {
