@@ -4,7 +4,7 @@ import { botRating } from '../shared/bot-rating.js';
 import { rankName } from '../shared/rank.js';
 
 test('computer matching moves up after ten Elo above a hundred', () => {
-  for (const [rating, expected] of [[100,100],[110,100],[111,200],[201,200],[210,200],[211,300],[249,300],[250,300],[310,300],[311,400],[3200,3000],[0,100]]) {
+  for (const [rating, expected] of [[100,100],[110,100],[111,200],[201,200],[210,200],[211,300],[249,300],[250,300],[310,300],[311,400],[1910,1900],[1911,2000],[2011,2000],[3200,2000],[0,100]]) {
     assert.equal(botRating(rating), expected);
   }
 });
