@@ -282,7 +282,9 @@ export class Store {
 
   ownerStats() {
     const fees = this.db.prepare('SELECT COUNT(*) AS matches, ROUND(COALESCE(SUM(amount),0),2) AS fees FROM fees').get();
-    const house = this.db.prepare('SELECT COUNT(*) AS games, ROUND(COALESCE(SUM(net),0),2) AS net FROM house_results').get();
+    const house = this.db.prepare(`SELECT COUNT(*) AS games, ROUND(COALESCE(SUM(net),0),2) AS net,
+      ROUND(COALESCE(SUM(CASE WHEN net > 0 THEN net ELSE 0 END),0),2) AS gains,
+      ROUND(COALESCE(SUM(CASE WHEN net < 0 THEN -net ELSE 0 END),0),2) AS losses FROM house_results`).get();
     return { ...fees, house };
   }
 

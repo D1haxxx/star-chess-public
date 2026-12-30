@@ -1,3 +1,4 @@
+import { houseTargets } from '../shared/house-target.js';
 import { shareFor } from './winbar.js';
 import { moment, thaw } from './moments.js';
 import { fxMove } from './movefx.js';
@@ -1704,8 +1705,10 @@ function badgeCard() {
 function ownerCard() {
   if (!isOwner) return '';
   const s = ownerStats;
+  const h = s?.house ?? {};
+  const target = houseTargets(h.losses ?? 0);
   return `<div class="card"><b>Owner (only you see this)</b>${s
-    ? `<div class="line"><span>House games</span><b>${s.house?.games ?? 0}</b></div><div class="line"><span>House net (includes fees)</span><b>${usd(s.house?.net ?? 0)}</b></div><div class="line"><span>Net profit target</span><b>$10</b></div><div class="line"><span>Games with a cut</span><b>${s.matches}</b></div><div class="line"><span>Simulated cut (${cut}% or ${usd(minCut)})</span><b>${ICON(starIcon)} ${usd(s.fees)}</b></div>`
+    ? `<div class="line"><span>House games</span><b>${s.house?.games ?? 0}</b></div><div class="line"><span>House net (includes fees)</span><b>${usd(s.house?.net ?? 0)}</b></div><div class="line"><span>House gains</span><b>${usd(h.gains ?? 0)}</b></div><div class="line"><span>House losses</span><b>${usd(h.losses ?? 0)}</b></div><div class="line"><span>Minimum gains (110% of losses)</span><b>${usd(target.minimum)}</b></div><div class="line"><span>Goal (150% of losses)</span><b>${usd(target.goal)}</b></div><span class="muted">${!h.losses ? 'No house losses yet.' : h.gains >= target.goal ? 'Goal reached' : h.gains >= target.minimum ? 'Minimum reached' : 'Below minimum target'}</span><div class="line"><span>Games with a cut</span><b>${s.matches}</b></div><div class="line"><span>Simulated cut (${cut}% or ${usd(minCut)})</span><b>${ICON(starIcon)} ${usd(s.fees)}</b></div>`
     : '<span class="muted">Loading…</span>'}
     <span class="muted">Game fees kept, not income.</span></div>${welcomeState ? `
     <div class="card why"><label class="check"><span><b>Welcome checks</b></span><input type="checkbox" data-welcome ${welcomeState.on ? 'checked' : ''}></label>
