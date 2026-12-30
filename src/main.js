@@ -947,8 +947,14 @@ function renderHome() {
       <div class="play-intro"><h2>Chess</h2></div>
       ${myInvite() ? '<button class="card friend-open" data-friend-open><span><b>Your friend link</b><small>Waiting for your friend</small></span><i>Open</i></button>' : ''}
       <div class="simple-play-menu">
-        <button class="card simple-play-option" data-new>${playIconFor('play')}<span><b>${net.blocked ? 'Play in Telegram' : 'Play a game'}</b><small>Choose a time</small></span><i>›</i></button>
-        <button class="card simple-play-option" data-new-friend>${playIconFor('friend')}<span><b>Invite a friend</b><small>Send a game link</small></span><i>›</i></button>
+        <button class="home-game-card game-card-play" data-new>
+          <span class="home-card-art" aria-hidden="true">${scene('create')}</span>
+          <span class="home-card-copy"><small>ONLINE CHESS</small><b>${net.blocked ? 'Play in Telegram' : 'Play a game'}</b><span>Choose your game time</span></span><i>›</i>
+        </button>
+        <button class="home-game-card game-card-invite" data-new-friend>
+          <span class="home-card-art" aria-hidden="true">${scene('treasure')}</span>
+          <span class="home-card-copy"><small>FRIEND GAME</small><b>Invite a friend</b><span>Send a game link</span></span><i>›</i>
+        </button>
       </div>
       ${net.blocked ? whyCard() : ''}
     </div>

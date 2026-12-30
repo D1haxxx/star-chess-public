@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Chessbuck · Owner dashboard</title><link rel="stylesheet" href="/owner.css"></head>
+<body>
+<header><div class="brand"><span>♞</span> Chessbuck <small>Owner dashboard</small></div><button id="logout" hidden>Sign out</button></header>
+<main>
+<section id="login"><div class="login-icon">♞</div><h1>Owner sign in</h1><p>Open your private owner bot in Telegram and send <b>/dashboard</b>. Follow the one-time link to sign in on your Mac.</p><p id="login-note" role="status"></p></section>
+<div id="dashboard" hidden>
+<div class="heading"><div><p class="eyebrow">CHESSBUCK ADMIN</p><h1>Overview</h1><p>Live server statistics and controls</p></div><button id="refresh">Refresh</button></div>
+<section class="metrics" id="metrics"></section>
+<section class="panel"><h2>House performance</h2><p>Demo balance results across completed computer games.</p><div id="house"></div></section>
+<section class="panel"><h2>Last 7 days</h2><div id="chart" class="chart"></div><div id="summary" class="summary"></div></section>
+<section class="panel"><h2>Owner controls</h2><p>Choose a command to inspect or edit it. Commands run on your server when you press Run.</p>
+<div class="commands" id="commands"></div>
+<form id="command-form"><label for="command">Command</label><div class="command-line"><input id="command" autocomplete="off" placeholder="/help" maxlength="1000" required><button>Run</button></div></form>
+<pre id="answer" role="status" hidden></pre></section>
+<section class="panel"><h2>Recent games</h2><div id="games"></div></section>
+<p id="error" role="status"></p>
+</div></main><script type="module" src="/owner.js"></script></body></html>

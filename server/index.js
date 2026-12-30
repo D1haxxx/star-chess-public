@@ -13,6 +13,8 @@ import { Store } from './store.js';
 import { verifyInitData } from './telegram.js';
 import { createEvaluator } from './engine.js';
 import { createBot } from './bot.js';
+import { ownerAccess } from './owner-access.js';
+import { privateOwnerBot } from './private-owner-bot.js';
 import { statusPage } from './status.js';
 import { Daily } from './daily.js';
 import { Top } from './top.js';
@@ -71,6 +73,11 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     } catch {
       return res.writeHead(400).end();
     }
+    if (path.startsWith('/owner/api/')) {
+      try { await access.handle(req, res, path, ownerData, dashboardCommand); }
+      catch { if (!res.headersSent) res.writeHead(500).end(); }
+      return;
+    }
     if (path === '/licenses') {
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' });
       return res.end(req.method === 'HEAD' ? undefined : licenses);
@@ -82,7 +89,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
       return res.end(json ? JSON.stringify({ bot: state.state, username: state.username, signIn, private: isPrivate, ownerSet: !!ownerNow() }) : statusPage({ bot: state, gameUrl: publicUrl, signIn, isPrivate, ownerSet: !!ownerNow() }));
     }
     if (path.startsWith('/avatar/')) return avatar(path.slice(8), res);
-    let file = normalize(join(dist, path === '/' ? 'index.html' : path));
+    let file = normalize(join(dist, path === '/' ? 'index.html' : path === '/owner' ? 'owner.html' : path));
     if (!file.startsWith(dist + sep) || !existsSync(file) || !statSync(file).isFile()) {
       return res.writeHead(404).end('Not found. Run "npm run build" first.');
     }
@@ -331,6 +338,30 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
       if (!bot || !tg) return;
       bot.receipt(tg, { ...entry, name: store.player(id).name }).then((sent) => send(id, { type: 'receipt', sent, ref: entry.ref }));
     } });
+  const access = ownerAccess({ publicUrl, now: now ?? Date.now });
+  // Shared command handler for the private bot and the browser console.
+  async function dashboardCommand(input) {
+    const [raw, ...parts] = input.trim().split(/\s+/);
+    const command = raw.toLowerCase();
+    const text = parts.join(' ');
+    if (command === '/help') return 'Commands: /stats, /promo, /gift, /announce, /send, /daily, /welcome, /referral, /prizes, /tournament, /auto, /invite. Use /help in the player bot for examples.';
+    if (command === '/stats' || command === '/owner') return JSON.stringify(store.ownerStats());
+    if (command === '/promo') return promoCommand(promos, parts, promoLink);
+    if (command === '/welcome') return welcomeCommand(ownerNow(), parts[0]?.toLowerCase());
+    if (!['/gift', '/announce', '/send', '/daily', '/referral', '/prizes', '/tournament', '/auto', '/invite'].includes(command)) return 'Unknown command. Use /help.';
+    if ((command === '/daily' || command === '/gift') && !giftsOn) return GIFTS_OFF;
+    return command === '/daily' ? daily.command(text) : command === '/prizes' ? top.command(text)
+      : command === '/referral' ? referrals.command(text) : command === '/auto' ? auto.command(text)
+      : command === '/tournament' ? (tournaments ? tours.command(text) : 'Tournaments are switched off.') : messages(command, text);
+  }
+  const ownerToken = unquote(process.env.OWNER_BOT_TOKEN);
+  const privateOwnerId = /^\d+$/.test(unquote(ownerId)) ? unquote(ownerId) : '';
+  const adminBot = ownerToken && ownerToken !== botToken && privateOwnerId
+    ? privateOwnerBot({ token: ownerToken, ownerId: () => privateOwnerId, issue: access.issue, data: ownerData, command: dashboardCommand, ...(telegramFetch && { fetch: telegramFetch }) })
+    : null;
+  if (ownerToken && ownerToken === botToken) console.error('OWNER_BOT_TOKEN must differ from BOT_TOKEN.');
+  if (ownerToken && !privateOwnerId) console.error('Set numeric OWNER_ID to enable the private owner bot.');
+
   // The bot greets players and explains the rules. The only payment is the owner's temporary test.
   const bot = botToken
     ? createBot({
@@ -697,6 +728,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
     new Promise((done) => {
       closing = true;
       bot?.stop();
+      adminBot?.stop();
       evaluate.close();
       elotest.close();
       clearInterval(tick);
@@ -711,7 +743,7 @@ export function startServer({ port = 8787, host = '127.0.0.1', dbPath, botToken 
 
   return new Promise((ready, fail) => {
     wss.on('error', fail);
-    http.listen(port, host, () => { bot?.start(); ready({ port: http.address().port, arena, store, close }); });
+    http.listen(port, host, () => { bot?.start(); adminBot?.start(); ready({ port: http.address().port, arena, store, close }); });
   });
 }
 

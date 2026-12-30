@@ -8,6 +8,7 @@ services:
       - "8787"
     environment:
       BOT_TOKEN: ${BOT_TOKEN:?}
+      OWNER_BOT_TOKEN: ${OWNER_BOT_TOKEN:-}
       OWNER_ID: ${OWNER_ID:-}
       OWNER_USERNAME: ${OWNER_USERNAME:-D1haxxx}
       # "on" limits the game to the owner and ALLOWED_IDS (Telegram IDs, separated by commas).

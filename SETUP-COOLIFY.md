@@ -123,3 +123,13 @@ A cash out is a demo: nothing is paid. The bot sends the player a receipt pictur
 
 ## If you delete things
 Redeploying keeps player data. **Deleting the app in Coolify with its volumes** removes it.
+
+## Private owner bot and Mac dashboard
+
+1. In Telegram, open @BotFather and use /newbot to create a second bot for owner access.
+2. In your existing Coolify app environment variables, set `OWNER_BOT_TOKEN` to the new bot's token. Keep `BOT_TOKEN` as the player bot token.
+3. Set `OWNER_ID` to your numeric Telegram user ID. You can get it by sending /id to the player bot. Do not use a username.
+4. Save and redeploy. Keep `PUBLIC_URL` set to the HTTPS address of Chessbuck.
+5. Send /dashboard to the new private bot. Open its one-use link in your Mac browser. Links expire after five minutes. Sessions expire after eight hours or a server restart.
+
+The dashboard is at `/owner`. It includes game activity, house gains and losses, the 110% minimum and 150% goal, and the owner command console. The private bot also supports /stats and /help. Only the configured numeric owner ID receives replies. Never share either token or the sign-in link.
