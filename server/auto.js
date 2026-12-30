@@ -34,6 +34,12 @@ export class Auto {
   // deliver(ids, post) sends and resolves to broadcast's result; report(text) tells the owner.
   constructor(store, { now = Date.now, players = () => [], muted = () => false, taken = () => false, daily, top, tours = null, posts = () => [], deliver, report = () => {} }) {
     Object.assign(this, { store, db: store.db, now, players, muted, taken, daily, top, tours, posts, deliver, report });
+    // Enable the requested weekly message once. Keep later owner changes intact.
+    if (!store.setting('weekly_message_setup')) {
+      if (!store.setting('auto_zone')) store.setSetting('auto_zone', 'UTC');
+      store.setSetting('auto_wins', 'on');
+      store.setSetting('weekly_message_setup', 'done');
+    }
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS auto_jobs (job TEXT PRIMARY KEY, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS auto_sent (tg_id TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (tg_id, day));
@@ -107,8 +113,9 @@ export class Auto {
     this.top.payDue(now);
     const view = this.top.view(null, now);
     if (!view.prizes) return null;
-    const last = view.last.slice(0, 3).map((r) => `${r.place}. ${r.name}, ${r.points} wins${r.prize ? `: ${usd(r.prize)}` : ''}`).join('\n');
-    return { kind: 'top', button: 'See the table', query: 'go=top', text: `🏆 Most wins\n${last ? `Last week:\n${last}\n\n` : ''}A new week has started. Prizes: ${view.prizes.slice(0, 3).map(usd).join(', ')} dollars, and more down to place 10.` };
+    const last = view.last.slice(0, 5).map((r) => `${r.place}. ${r.name}, ${r.points} wins${r.prize ? `: ${usd(r.prize)}` : ''}`).join('\n');
+    const prizes = view.prizes.slice(0, 5).map((prize, i) => `${i + 1}. ${usd(prize)}`).join('\n');
+    return { kind: 'top', button: 'See the table', query: 'go=top', text: `🏆 Weekly chess results\n\n${last ? `Last week:\n${last}\n\n` : ''}Prizes this week:\n${prizes}` };
   }
 
   // day: the local day this counts against, or null for a reminder, which is not counted.

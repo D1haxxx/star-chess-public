@@ -943,20 +943,13 @@ function renderHome() {
   const doors = me ? homeDoors() : [];
   const tile = (attr, title, sub, art, extra = '') => `<button class="ltile" ${attr}>${extra}<b>${title}</b><small>${sub}</small>${art.startsWith('<svg') ? art : `<img alt="" src="${art}">`}</button>`;
   el.innerHTML = `<div class="col main-col">
-      <div class="play-intro"><h2>Play chess</h2><p>Choose an opponent to get started.</p></div>
-      ${giftCard()}${checkCard()}${tourCard()}
-      ${myInvite() ? '<button class="card friend-open" data-friend-open><span><b>Your friend link is open</b><small>Waiting for your friend</small></span><i>Open</i></button>' : ''}
-      ${giftsOn && gifts?.ready && !net.blocked && !(offlineFor > 0) ? `<button class="card friend-open" data-daily><span><b>Daily gift</b><small>Day ${gifts.day} · ${money(gifts.stars)}</small></span><i>Take</i></button>` : ''}
-      <div class="lhero simple-hero">${playIconFor('play')}<small>Online chess</small><strong>Play a game</strong>
-        <button class="lbig" data-new>${net.blocked ? 'Play in Telegram' : 'Play'}</button></div>
-      <div class="ltiles">
-        ${tile('data-new-friend', 'Invite a friend', 'Get a 5-minute game link', playIconFor('friend'))}
-        ${tile('data-open', 'Join a game', 'See open games', playIconFor('join'), '<em data-live hidden></em>')}
-        ${tile('data-practice', 'Computer', 'Free practice', playIconFor('computer'))}
-        ${doors.map((d) => tile(`data-go="${d.page}"`, d.page === 'top' ? 'Most wins' : 'Invite', d.sub, d.page === 'top' ? trophyArt : chestArt)).join('')}
+      <div class="play-intro"><h2>Chess</h2></div>
+      ${myInvite() ? '<button class="card friend-open" data-friend-open><span><b>Your friend link</b><small>Waiting for your friend</small></span><i>Open</i></button>' : ''}
+      <div class="simple-play-menu">
+        <button class="card simple-play-option" data-new>${playIconFor('play')}<span><b>${net.blocked ? 'Play in Telegram' : 'Play a game'}</b><small>Choose a time</small></span><i>›</i></button>
+        <button class="card simple-play-option" data-new-friend>${playIconFor('friend')}<span><b>Invite a friend</b><small>Send a game link</small></span><i>›</i></button>
       </div>
       ${net.blocked ? whyCard() : ''}
-      ${recentCard()}
     </div>
     <div class="col side-col">${meCard()}<p class="streakline">Day streak <b>${streak.days}</b> · Win streak <b>${streak.wins}</b></p></div>`;
   el.querySelector('[data-me]')?.addEventListener('click', () => showTab('profile'));
@@ -970,8 +963,6 @@ function renderHome() {
   el.querySelectorAll('.ltiles [data-go]').forEach((b) => (b.onclick = () => openPage(b.dataset.go)));
   el.querySelector('[data-tour]')?.addEventListener('click', () => { askTour(); showTab('tour'); });
   el.querySelector('[data-friend-open]')?.addEventListener('click', () => showTab('friend'));
-  el.querySelector('[data-open]').onclick = () => showTab('open');
-  el.querySelector('[data-practice]').onclick = () => showTab('practice');
   el.querySelector('[data-daily]')?.addEventListener('click', () => { if (!net.send({ type: 'daily' })) notify('Not connected. Try again in a moment.'); });
   el.querySelector('[data-quick]')?.addEventListener('click', () => (net.blocked ? playInTelegram() : quickPlay(prefs.tc)));
   el.querySelector('[data-local]')?.addEventListener('click', () => (localActive() ? resumeLocal() : startLocal()));

@@ -21,3 +21,11 @@ html .simple-hero { height: auto; min-height: 165px; padding: 16px 16px 82px; ba
 .simple-hero small { padding-top: 2px; }
 .simple-hero strong { font-size: 30px; }
 .ltile > .play-icon { position: absolute; right: 16px; bottom: 14px; width: 52px; height: 52px; }
+
+.simple-play-menu { display: grid; gap: 12px; margin: 14px 0; }
+.simple-play-option { display: flex; align-items: center; gap: 14px; padding: 18px; text-align: left; width: 100%; }
+.simple-play-option .play-icon { width: 42px; height: 42px; flex: 0 0 42px; padding: 7px; border-radius: 12px; background: #f4bd4f19; }
+.simple-play-option span { display: grid; gap: 4px; flex: 1; }
+.simple-play-option b { font-size: 20px; }
+.simple-play-option small, .simple-play-option i { color: var(--muted); }
+.simple-play-option i { font-size: 24px; font-style: normal; }
